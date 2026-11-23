@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { Wrench } from "@/components/ui/icons";
+
+// Shared header for the services pages. It matches the navbar in the PDF.
+export function ServicesHeader() {
+  return (
+    <header className="border-b border-[#293449]">
+      <div className="mx-auto flex min-h-[68px] max-w-[1200px] items-center gap-4 px-6 py-2.5 md:gap-8">
+        <Link
+          href="/"
+          className="flex items-center gap-2 text-lg font-extrabold sm:gap-2.5 sm:text-xl"
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#6366F1]">
+            <Wrench className="h-5 w-5" />
+          </span>
+          FixMate
+        </Link>
+
+        <nav className="hidden flex-1 gap-6 text-sm text-[#94A3B8] md:flex">
+          <Link href="/services" className="text-[#F8FAFC]">
+            Services
+          </Link>
+          <Link href="/#how" className="hover:text-[#F8FAFC]">
+            How it works
+          </Link>
+          <Link href="/#technicians" className="hover:text-[#F8FAFC]">
+            Technicians
+          </Link>
+          <Link href="/about" className="hover:text-[#F8FAFC]">
+            About
+          </Link>
+        </nav>
+
+        <div className="ml-auto flex gap-2 sm:gap-3">
+          <Link
+            href="/login"
+            className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/register"
+            className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"
+          >
+            Sign up
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
