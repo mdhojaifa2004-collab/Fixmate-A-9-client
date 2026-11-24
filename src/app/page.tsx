@@ -1,14 +1,6 @@
+import { HomeMain } from "@/components/home/main";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { FeaturedTechnicians } from "@/components/home/featured-technicians";
-import { FinalCta } from "@/components/home/final-cta";
-import { Hero } from "@/components/home/hero";
-import { HowItWorks } from "@/components/home/how-it-works";
-import { PopularServices } from "@/components/home/popular-services";
-import { ServiceCategories } from "@/components/home/service-categories";
-import { StatsBand } from "@/components/home/stats-band";
-import { Testimonials } from "@/components/home/testimonials";
-import { WhyFixmate } from "@/components/home/why-fixmate";
 
 export default function HomePage() {
   return (
@@ -20,20 +12,15 @@ export default function HomePage() {
         Skip to content
       </a>
 
+      {/* Navbar */}
       <SiteHeader />
 
       <main id="top" className="flex-1">
-        <Hero />
-        <StatsBand />
-        <ServiceCategories />
-        <PopularServices />
-        <HowItWorks />
-        <FeaturedTechnicians />
-        <WhyFixmate />
-        <Testimonials />
-        <FinalCta />
+        {/* Main — every homepage section */}
+        <HomeMain />
       </main>
 
+      {/* Footer */}
       <SiteFooter />
     </>
   );

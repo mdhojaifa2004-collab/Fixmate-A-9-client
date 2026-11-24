@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wrench } from "@/components/ui/icons";
+import { ServiceArea } from '@/types/service';
 
 // Shared header for the services pages. It matches the navbar in the PDF.
 export function ServicesHeader() {
@@ -17,10 +18,10 @@ export function ServicesHeader() {
         </Link>
 
         <nav className="hidden flex-1 gap-6 text-sm text-[#94A3B8] md:flex">
-          <Link href="/services" className="text-[#F8FAFC]">
+          <Link href="/ServiceArea" className="text-[#F8FAFC]">
             Services
           </Link>
-          <Link href="/#how" className="hover:text-[#F8FAFC]">
+          <Link href="/#how-it-works" className="hover:text-[#F8FAFC]">
             How it works
           </Link>
           <Link href="/#technicians" className="hover:text-[#F8FAFC]">
