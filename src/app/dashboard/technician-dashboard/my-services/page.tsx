@@ -1,0 +1,476 @@
+
+"use client";
+
+import { useState } from "react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  Wrench,
+  X,
+  Check,
+  SlidersHorizontal,
+} from "lucide-react";
+
+type Service = {
+  id: number;
+  name: string;
+  category: string;
+  description: string;
+  price: number;
+  bookings: number;
+  status: "Approved" | "In review" | "Rejected";
+};
+
+const initialServices: Service[] = [
+  {
+    id: 1,
+    name: "AC Servicing",
+    category: "Air Conditioning",
+    description: "Professional AC servicing and maintenance.",
+    price: 1500,
+    bookings: 24,
+    status: "Approved",
+  },
+  {
+    id: 2,
+    name: "Refrigerator Repair",
+    category: "Home Appliance",
+    description: "Refrigerator troubleshooting and repair.",
+    price: 2000,
+    bookings: 18,
+    status: "Approved",
+  },
+  {
+    id: 3,
+    name: "Laptop Repair",
+    category: "Electronics",
+    description: "Laptop hardware and software repair.",
+    price: 1200,
+    bookings: 12,
+    status: "In review",
+  },
+];
+
+const emptyForm = {
+  name: "",
+  category: "",
+  description: "",
+  price: "",
+};
+
+function StatusBadge({ status }: { status: Service["status"] }) {
+  const styles = {
+    Approved: "bg-green-500/10 text-green-400",
+    "In review": "bg-amber-500/10 text-amber-400",
+    Rejected: "bg-red-500/10 text-red-400",
+  };
+
+  return (
+    <span className={`rounded-full px-3 py-1 text-xs font-medium ${styles[status]}`}>
+      {status}
+    </span>
+  );
+}
+
+export default function MyServicesPage() {
+  const [services, setServices] = useState(initialServices);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formData, setFormData] = useState(emptyForm);
+
+  const openAddModal = () => {
+    setEditingId(null);
+    setFormData(emptyForm);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (service: Service) => {
+    setEditingId(service.id);
+    setFormData({
+      name: service.name,
+      category: service.category,
+      description: service.description,
+      price: String(service.price),
+    });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    const price = Number(formData.price);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      alert("Please enter a valid service price.");
+      return;
+    }
+
+    if (editingId !== null) {
+      setServices((previous) =>
+        previous.map((service) =>
+          service.id === editingId
+            ? {
+                ...service,
+                ...formData,
+                price,
+              }
+            : service
+        )
+      );
+    } else {
+      const newService: Service = {
+        id: Date.now(),
+        name: formData.name,
+        category: formData.category,
+        description: formData.description,
+        price,
+        bookings: 0,
+        status: "In review",
+      };
+
+      setServices((previous) => [newService, ...previous]);
+    }
+
+    setModalOpen(false);
+    setFormData(emptyForm);
+    setEditingId(null);
+  };
+
+  const handleDelete = (id: number) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this service?"
+    );
+
+    if (!confirmed) return;
+
+    setServices((previous) =>
+      previous.filter((service) => service.id !== id)
+    );
+  };
+
+  const filteredServices = services.filter((service) => {
+    const matchesSearch = [
+      service.name,
+      service.category,
+      service.description,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    const matchesFilter =
+      filter === "All" || service.status === filter;
+
+    return matchesSearch && matchesFilter;
+  });
+
+  const approvedCount = services.filter(
+    (service) => service.status === "Approved"
+  ).length;
+
+  const reviewCount = services.filter(
+    (service) => service.status === "In review"
+  ).length;
+
+  return (
+    <div className="space-y-7">
+      {/* Header */}
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">My Services</h1>
+          <p className="mt-2 text-sm text-[#94A3B8]">
+            Add, edit and manage your repair service listings.
+          </p>
+        </div>
+
+        <button
+          onClick={openAddModal}
+          className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+        >
+          <Plus size={19} />
+          Add New Service
+        </button>
+      </section>
+
+      {/* Statistics */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5">
+          <p className="text-sm text-[#94A3B8]">Total Services</p>
+          <h2 className="mt-3 text-3xl font-bold">{services.length}</h2>
+        </div>
+
+        <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5">
+          <p className="text-sm text-[#94A3B8]">Approved Services</p>
+          <h2 className="mt-3 text-3xl font-bold text-green-400">
+            {approvedCount}
+          </h2>
+        </div>
+
+        <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5">
+          <p className="text-sm text-[#94A3B8]">Under Review</p>
+          <h2 className="mt-3 text-3xl font-bold text-amber-400">
+            {reviewCount}
+          </h2>
+        </div>
+      </section>
+
+      {/* Search and Filter */}
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#293449] bg-[#151D2E] p-5 sm:flex-row">
+        <div className="relative flex-1">
+          <Search
+            size={19}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#64748B]"
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search your services..."
+            className="w-full rounded-xl border border-[#293449] bg-[#090F1D] py-3 pl-11 pr-4 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
+          />
+        </div>
+
+        <div className="relative sm:w-52">
+          <SlidersHorizontal
+            size={17}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]"
+          />
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="w-full rounded-xl border border-[#293449] bg-[#090F1D] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-[#6366F1]"
+          >
+            <option value="All">All Services</option>
+            <option value="Approved">Approved</option>
+            <option value="In review">In review</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Service List */}
+      <section>
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Your Service Listings</h2>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            {filteredServices.length} services found
+          </p>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-[#293449] bg-[#151D2E]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-left text-sm">
+              <thead className="bg-[#090F1D] text-xs uppercase text-[#94A3B8]">
+                <tr>
+                  <th className="px-5 py-4">Service</th>
+                  <th className="px-5 py-4">Category</th>
+                  <th className="px-5 py-4">Price</th>
+                  <th className="px-5 py-4">Bookings</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4 text-right">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-[#293449]">
+                {filteredServices.map((service) => (
+                  <tr key={service.id}>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-[#A5B4FC]">
+                          <Wrench size={19} />
+                        </div>
+                        <div>
+                          <p className="font-medium text-white">
+                            {service.name}
+                          </p>
+                          <p className="mt-1 max-w-[200px] truncate text-xs text-[#94A3B8]">
+                            {service.description}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-5 py-4 text-[#94A3B8]">
+                      {service.category}
+                    </td>
+
+                    <td className="px-5 py-4 font-medium">
+                      ৳{service.price.toLocaleString("en-BD")}
+                    </td>
+
+                    <td className="px-5 py-4">{service.bookings}</td>
+
+                    <td className="px-5 py-4">
+                      <StatusBadge status={service.status} />
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => openEditModal(service)}
+                          className="rounded-lg border border-[#293449] p-2 text-[#A5B4FC] transition hover:bg-indigo-500/10"
+                          aria-label="Edit service"
+                        >
+                          <Pencil size={17} />
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(service.id)}
+                          className="rounded-lg border border-[#293449] p-2 text-red-400 transition hover:bg-red-500/10"
+                          aria-label="Delete service"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+
+                {filteredServices.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-12 text-center">
+                      <Wrench
+                        size={35}
+                        className="mx-auto mb-3 text-[#64748B]"
+                      />
+                      <p className="font-medium">No services found</p>
+                      <p className="mt-1 text-sm text-[#94A3B8]">
+                        Try another search or add a new service.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Add / Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="my-auto w-full max-w-xl rounded-2xl border border-[#293449] bg-[#151D2E] p-5 shadow-2xl sm:p-7">
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold">
+                  {editingId !== null ? "Edit Service" : "Add New Service"}
+                </h2>
+                <p className="mt-1 text-sm text-[#94A3B8]">
+                  Enter your repair service information.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-2 text-[#94A3B8] hover:bg-[#293449] hover:text-white"
+                aria-label="Close modal"
+              >
+                <X size={21} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Service Name
+                </label>
+                <input
+                  required
+                  minLength={3}
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  placeholder="e.g. AC Servicing"
+                  className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Category
+                </label>
+                <select
+                  required
+                  value={formData.category}
+                  onChange={(e) =>
+                    setFormData({ ...formData, category: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none focus:border-[#6366F1]"
+                >
+                  <option value="">Select Category</option>
+                  <option value="Air Conditioning">Air Conditioning</option>
+                  <option value="Home Appliance">Home Appliance</option>
+                  <option value="Electronics">Electronics</option>
+                  <option value="Plumbing">Plumbing</option>
+                  <option value="Electrical">Electrical</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Description
+                </label>
+                <textarea
+                  required
+                  minLength={20}
+                  rows={4}
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      description: e.target.value,
+                    })
+                  }
+                  placeholder="Describe the repair service you provide..."
+                  className="w-full resize-none rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Service Price (BDT)
+                </label>
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  value={formData.price}
+                  onChange={(e) =>
+                    setFormData({ ...formData, price: e.target.value })
+                  }
+                  placeholder="Enter service price"
+                  className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-xl border border-[#293449] px-5 py-3 text-sm font-medium text-[#94A3B8] hover:bg-[#293449]"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
+                >
+                  <Check size={17} />
+                  {editingId !== null ? "Save Changes" : "Add Service"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

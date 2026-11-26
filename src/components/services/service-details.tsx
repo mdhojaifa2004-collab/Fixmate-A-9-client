@@ -102,6 +102,8 @@ export function ServiceDetails({ service }: ServiceDetailsProps) {
             price={service.price}
             time={service.time}
             serviceArea={service.serviceArea}
+            serviceId={service.id}
+            serviceName={service.title}
           />
         </div>
 

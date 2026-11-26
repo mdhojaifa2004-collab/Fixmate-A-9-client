@@ -1,5 +1,5 @@
+
 // Express backend-এর single source of truth।
-// `.env`-এ NEXT_PUBLIC_API_URL থাকলে সেটি ব্যবহার হবে, না থাকলে localhost:5000।
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -8,18 +8,90 @@ export type ApiError = {
   message: string;
 };
 
-/** GET request পাঠিয়ে JSON ফেরত দেয়, ব্যর্থ হলে ApiError throw করে। */
+function extractMessage(
+  payload: unknown,
+  fallback: string
+): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "message" in payload &&
+    typeof (payload as { message: unknown }).message === "string" &&
+    (payload as { message: string }).message
+  ) {
+    return (payload as { message: string }).message;
+  }
+
+  return fallback;
+}
+
+export function getApiErrorMessage(
+  error: unknown,
+  fallback: string
+): string {
+  if (error instanceof Error && error.message) return error.message;
+
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return extractMessage(error, fallback);
+  }
+
+  return fallback;
+}
+
+async function toApiError(
+  path: string,
+  response: Response
+): Promise<ApiError> {
+  const fallback = `Request to ${path} failed (${response.status})`;
+
+  let payload: unknown = null;
+
+  try {
+    payload = await response.json();
+  } catch {
+    // Non-JSON response
+  }
+
+  return {
+    status: response.status,
+    message: extractMessage(payload, fallback),
+  };
+}
+
+// GET request
 export async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { Accept: "application/json" },
+    method: "GET",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
   });
 
   if (!response.ok) {
-    const error: ApiError = {
-      status: response.status,
-      message: `Request to ${path} failed (${response.status})`,
-    };
-    throw error;
+    throw await toApiError(path, response);
+  }
+
+  return (await response.json()) as T;
+}
+
+// POST request
+export async function apiPost<T>(
+  path: string,
+  body: unknown
+): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw await toApiError(path, response);
   }
 
   return (await response.json()) as T;

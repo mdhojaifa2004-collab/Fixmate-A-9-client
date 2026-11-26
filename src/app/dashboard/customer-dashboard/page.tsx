@@ -1,160 +1,399 @@
 
+import Link from "next/link";
+
 const stats = [
   {
     title: "Total Requests",
     value: "12",
-    description: "All repair requests",
+    description: "All service requests",
     icon: "📋",
+    color: "bg-indigo-500/10 text-indigo-400",
   },
   {
     title: "Active Jobs",
-    value: "03",
+    value: "02",
     description: "Currently in progress",
     icon: "🔧",
+    color: "bg-amber-500/10 text-amber-400",
   },
   {
     title: "Completed Jobs",
-    value: "09",
+    value: "08",
     description: "Successfully completed",
-    icon: "✅",
+    icon: "✓",
+    color: "bg-green-500/10 text-green-400",
   },
 ];
 
-const recentBookings = [
+const bookings = [
   {
-    id: "FM-1001",
-    service: "Laptop Repair",
-    date: "Nov 20, 2026",
-    status: "In Progress",
-    amount: "৳1,500",
-  },
-  {
-    id: "FM-1002",
+    id: "BK-1024",
     service: "AC Servicing",
-    date: "Nov 18, 2026",
-    status: "Completed",
-    amount: "৳2,000",
+    technician: "Rahim Ahmed",
+    date: "Nov 22, 2026",
+    amount: "৳1,500",
+    status: "In Progress",
   },
   {
-    id: "FM-1003",
-    service: "Mobile Repair",
-    date: "Nov 16, 2026",
+    id: "BK-1023",
+    service: "Fridge Repair",
+    technician: "Karim Hasan",
+    date: "Nov 20, 2026",
+    amount: "৳1,200",
+    status: "Completed",
+  },
+  {
+    id: "BK-1022",
+    service: "Phone Screen Repair",
+    technician: "Sabbir Hossain",
+    date: "Nov 18, 2026",
+    amount: "৳2,500",
     status: "Requested",
+  },
+  {
+    id: "BK-1021",
+    service: "Laptop Diagnostics",
+    technician: "Rakib Khan",
+    date: "Nov 15, 2026",
     amount: "৳800",
+    status: "Completed",
   },
 ];
 
-const statusStyles: Record<string, string> = {
-  "Requested": "bg-blue-500/10 text-blue-400",
-  "Accepted": "bg-indigo-500/10 text-indigo-400",
-  "In Progress": "bg-amber-500/10 text-amber-400",
-  "Completed": "bg-green-500/10 text-green-400",
-};
+function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    "In Progress": "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    Completed: "bg-green-500/10 text-green-400 border-green-500/20",
+    Requested: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    Accepted: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
+    Rejected: "bg-red-500/10 text-red-400 border-red-500/20",
+  };
+
+  return (
+    <span
+      className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${
+        styles[status] || "border-[#293449] bg-[#293449]/30 text-[#94A3B8]"
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+function SectionHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-[#F8FAFC]">{title}</h2>
+      <p className="mt-1 text-sm text-[#94A3B8]">{description}</p>
+    </div>
+  );
+}
 
 export default function CustomerDashboardPage() {
+  const activeBooking = bookings[0];
+
   return (
-    <div className="space-y-8">
-      {/* Welcome */}
-      <div>
-        <p className="text-sm text-indigo-400 font-medium">
-          Customer Dashboard
-        </p>
-        <h1 className="mt-2 text-2xl md:text-3xl font-bold text-white">
-          Welcome back!
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Manage your repair requests and track your services.
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-8">
+      {/* Welcome Section */}
+      <section className="flex flex-col justify-between gap-5 rounded-2xl border border-[#293449] bg-[#151D2E] p-6 sm:flex-row sm:items-center sm:p-8">
+        <div>
+          <p className="text-sm font-medium text-[#A5B4FC]">
+            Welcome Back!
+          </p>
+
+          <h2 className="mt-2 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+            Hello, Sami Hasan 👋
+          </h2>
+
+          <p className="mt-2 max-w-xl text-sm leading-6 text-[#94A3B8]">
+            Manage your repair requests, track active jobs and keep
+            everything organized from your dashboard.
+          </p>
+        </div>
+
+        <Link
+          href="/services"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
+        >
+          <span className="text-lg">+</span>
+          Book a Service
+        </Link>
+      </section>
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map((stat) => (
           <div
             key={stat.title}
-            className="rounded-2xl border border-[#293449] bg-[#151D2E] p-6"
+            className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5 transition hover:border-[#6366F1]/50 sm:p-6"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-400">{stat.title}</p>
-              <span className="text-2xl">{stat.icon}</span>
+              <p className="text-sm font-medium text-[#94A3B8]">
+                {stat.title}
+              </p>
+
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${stat.color}`}
+              >
+                {stat.icon}
+              </div>
             </div>
 
-            <h2 className="mt-4 text-3xl font-bold text-white">
+            <h3 className="mt-5 text-3xl font-bold text-[#F8FAFC]">
               {stat.value}
-            </h2>
+            </h3>
 
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-[#64748B]">
               {stat.description}
             </p>
           </div>
         ))}
-      </div>
+      </section>
+
+      {/* Active Job */}
+      <section className="space-y-4">
+        <SectionHeading
+          title="Active Job"
+          description="Track your currently ongoing repair service."
+        />
+
+        <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5 sm:p-7">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-2xl">
+                ❄️
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-[#F8FAFC]">
+                  {activeBooking.service}
+                </h3>
+
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  Booking ID: {activeBooking.id}
+                </p>
+
+                <p className="mt-2 text-sm text-[#94A3B8]">
+                  Technician: {activeBooking.technician}
+                </p>
+              </div>
+            </div>
+
+            <StatusBadge status={activeBooking.status} />
+          </div>
+
+          {/* Progress */}
+          <div className="mt-8">
+            <div className="mb-4 flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-[#F8FAFC]">
+                Repair Progress
+              </h4>
+
+              <span className="text-sm font-semibold text-[#A5B4FC]">
+                60%
+              </span>
+            </div>
+
+            <div className="h-2 overflow-hidden rounded-full bg-[#293449]">
+              <div className="h-full w-[60%] rounded-full bg-[#6366F1]" />
+            </div>
+
+            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+              <div>
+                <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-sm text-white">
+                  ✓
+                </div>
+                <p className="mt-2 text-xs text-[#94A3B8]">
+                  Requested
+                </p>
+              </div>
+
+              <div>
+                <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-sm text-white">
+                  ✓
+                </div>
+                <p className="mt-2 text-xs text-[#94A3B8]">
+                  Accepted
+                </p>
+              </div>
+
+              <div>
+                <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-[#6366F1] text-sm text-white">
+                  3
+                </div>
+                <p className="mt-2 text-xs font-medium text-[#A5B4FC]">
+                  In Progress
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-7 flex flex-col justify-between gap-4 border-t border-[#293449] pt-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-xs text-[#94A3B8]">Estimated Amount</p>
+              <p className="mt-1 text-lg font-bold text-[#F8FAFC]">
+                {activeBooking.amount}
+              </p>
+            </div>
+
+            <Link
+              href="/dashboard/customer-dashboard/bookings"
+              className="inline-flex items-center justify-center rounded-xl border border-[#6366F1]/40 px-5 py-3 text-sm font-semibold text-[#A5B4FC] transition hover:bg-[#6366F1]/10"
+            >
+              View Booking Details →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Quick Actions */}
+      <section className="space-y-4">
+        <SectionHeading
+          title="Quick Actions"
+          description="Quickly access your important dashboard features."
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Link
+            href="/services"
+            className="group rounded-2xl border border-[#293449] bg-[#151D2E] p-5 transition hover:border-[#6366F1]/60"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-xl text-indigo-400">
+              +
+            </div>
+
+            <h3 className="mt-4 font-semibold text-[#F8FAFC]">
+              Book a Service
+            </h3>
+
+            <p className="mt-2 text-sm text-[#94A3B8]">
+              Find a repair service for your device.
+            </p>
+
+            <p className="mt-4 text-sm font-medium text-[#A5B4FC]">
+              Explore Services →
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/customer-dashboard/bookings"
+            className="group rounded-2xl border border-[#293449] bg-[#151D2E] p-5 transition hover:border-[#6366F1]/60"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-xl text-amber-400">
+              📋
+            </div>
+
+            <h3 className="mt-4 font-semibold text-[#F8FAFC]">
+              My Bookings
+            </h3>
+
+            <p className="mt-2 text-sm text-[#94A3B8]">
+              Check your repair requests and their status.
+            </p>
+
+            <p className="mt-4 text-sm font-medium text-[#A5B4FC]">
+              View Bookings →
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/customer-dashboard/payments"
+            className="group rounded-2xl border border-[#293449] bg-[#151D2E] p-5 transition hover:border-[#6366F1]/60"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-500/10 text-xl text-green-400">
+              ৳
+            </div>
+
+            <h3 className="mt-4 font-semibold text-[#F8FAFC]">
+              Payments
+            </h3>
+
+            <p className="mt-2 text-sm text-[#94A3B8]">
+              Review your payment history and transactions.
+            </p>
+
+            <p className="mt-4 text-sm font-medium text-[#A5B4FC]">
+              View Payments →
+            </p>
+          </Link>
+        </div>
+      </section>
 
       {/* Recent Bookings */}
-      <div className="overflow-hidden rounded-2xl border border-[#293449] bg-[#151D2E]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#293449] p-5">
+      <section className="overflow-hidden rounded-2xl border border-[#293449] bg-[#151D2E]">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#293449] p-5 sm:flex-row sm:items-center sm:px-6">
           <div>
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-bold text-[#F8FAFC]">
               Recent Bookings
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Your latest repair requests
+
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              Your latest service requests.
             </p>
           </div>
 
-          <a
+          <Link
             href="/dashboard/customer-dashboard/bookings"
-            className="text-sm font-medium text-indigo-400 hover:text-indigo-300"
+            className="text-sm font-semibold text-[#A5B4FC] transition hover:text-white"
           >
             View All →
-          </a>
+          </Link>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left">
-            <thead className="bg-[#0F1728] text-xs uppercase text-slate-400">
-              <tr>
-                <th className="px-5 py-4">Booking ID</th>
-                <th className="px-5 py-4">Service</th>
-                <th className="px-5 py-4">Date</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Amount</th>
+          <table className="w-full min-w-[750px] text-left">
+            <thead className="bg-[#090F1D]/60">
+              <tr className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+                <th className="px-6 py-4">Booking ID</th>
+                <th className="px-6 py-4">Service</th>
+                <th className="px-6 py-4">Technician</th>
+                <th className="px-6 py-4">Date</th>
+                <th className="px-6 py-4">Amount</th>
+                <th className="px-6 py-4">Status</th>
               </tr>
             </thead>
 
-            <tbody>
-              {recentBookings.map((booking) => (
+            <tbody className="divide-y divide-[#293449]">
+              {bookings.map((booking) => (
                 <tr
                   key={booking.id}
-                  className="border-t border-[#293449] text-sm"
+                  className="transition hover:bg-[#090F1D]/40"
                 >
-                  <td className="px-5 py-4 text-indigo-400">
+                  <td className="px-6 py-5 text-sm font-medium text-[#A5B4FC]">
                     {booking.id}
                   </td>
-                  <td className="px-5 py-4 text-white">
+
+                  <td className="px-6 py-5 text-sm font-medium text-[#F8FAFC]">
                     {booking.service}
                   </td>
-                  <td className="px-5 py-4 text-slate-400">
+
+                  <td className="px-6 py-5 text-sm text-[#94A3B8]">
+                    {booking.technician}
+                  </td>
+
+                  <td className="px-6 py-5 text-sm text-[#94A3B8]">
                     {booking.date}
                   </td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
-                        statusStyles[booking.status]
-                      }`}
-                    >
-                      {booking.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-white">
+
+                  <td className="px-6 py-5 text-sm font-semibold text-[#F8FAFC]">
                     {booking.amount}
+                  </td>
+
+                  <td className="px-6 py-5">
+                    <StatusBadge status={booking.status} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

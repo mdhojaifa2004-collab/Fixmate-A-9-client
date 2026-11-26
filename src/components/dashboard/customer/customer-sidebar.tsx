@@ -28,7 +28,7 @@ const menuItems = [
   },
   {
     label: "Profile",
-    href: "/dashboard/profile",
+    href: "/dashboard/customer-dashboard/profile",
     icon: "profile",
   },
 ];
