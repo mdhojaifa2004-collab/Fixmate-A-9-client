@@ -38,9 +38,9 @@ export default function CustomerPaymentsPage() {
   const stats = [
     {
       label: "Total Payments",
-      value: `৳${totalPaid.toLocaleString("en-IN")}`,
+      value: `$ ${totalPaid.toLocaleString("en-IN")}`,
       description: "Total amount paid",
-      icon: "৳",
+      icon: "$ ",
     },
     {
       label: "Total Transactions",
@@ -51,8 +51,8 @@ export default function CustomerPaymentsPage() {
     {
       label: "Latest Payment",
       value: latestPayment
-        ? `৳${latestPayment.amount.toLocaleString("en-IN")}`
-        : "৳0",
+        ? `$ ${latestPayment.amount.toLocaleString("en-IN")}`
+        : "$0",
       description: latestPayment?.date ?? "No payment yet",
       icon: "✓",
     },
@@ -152,7 +152,7 @@ export default function CustomerPaymentsPage() {
                     </td>
 
                     <td className="px-5 py-4 font-medium text-white">
-                      ৳{payment.amount.toLocaleString("en-IN")}
+                      $ {payment.amount.toLocaleString("en-IN")}
                     </td>
 
                     <td className="px-5 py-4">

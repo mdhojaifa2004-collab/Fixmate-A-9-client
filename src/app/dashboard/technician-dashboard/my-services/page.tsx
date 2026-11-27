@@ -115,10 +115,10 @@ export default function MyServicesPage() {
         previous.map((service) =>
           service.id === editingId
             ? {
-                ...service,
-                ...formData,
-                price,
-              }
+              ...service,
+              ...formData,
+              price,
+            }
             : service
         )
       );
@@ -300,8 +300,10 @@ export default function MyServicesPage() {
                     </td>
 
                     <td className="px-5 py-4 font-medium">
-                      ৳{service.price.toLocaleString("en-BD")}
-                    </td>
+                      {new Intl.NumberFormat("en-US", {
+                        style: "currency",
+                        currency: "USD",
+                      }).format(service.price)}                    </td>
 
                     <td className="px-5 py-4">{service.bookings}</td>
 
@@ -381,12 +383,14 @@ export default function MyServicesPage() {
                 </label>
                 <input
                   required
-                  minLength={3}
-                  value={formData.name}
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={formData.price}
                   onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
+                    setFormData({ ...formData, price: e.target.value })
                   }
-                  placeholder="e.g. AC Servicing"
+                  placeholder="e.g. 25.00 USD"
                   className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
                 />
               </div>
@@ -435,7 +439,7 @@ export default function MyServicesPage() {
 
               <div>
                 <label className="mb-2 block text-sm font-medium">
-                  Service Price (BDT)
+                  Service Price (USD)
                 </label>
                 <input
                   required

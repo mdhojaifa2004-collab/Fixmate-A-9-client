@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BookingCard } from "@/components/services/booking-card";
 import { Check, MapPin, ShieldCheck, Star } from "@/components/ui/icons";
 import { getServiceById } from "@/data/services";
-import { formatTaka, getInitials } from "@/lib/utils";
+import { formatUsd, getInitials } from "@/lib/utils";
 import type { Service } from "@/types/service";
 
 type ServiceDetailsProps = {
@@ -244,7 +244,7 @@ export function ServiceDetails({ service }: ServiceDetailsProps) {
                         {item.title}
                       </span>
                       <span className="mt-0.5 block text-xs text-[#94A3B8]">
-                        From {formatTaka(item.price)}
+                        From {formatUsd(item.price)}
                       </span>
                     </span>
                   </Link>

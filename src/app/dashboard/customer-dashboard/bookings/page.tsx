@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { apiGet, getApiErrorMessage } from "@/lib/api";
-import { formatTaka } from "@/lib/utils";
+import { formatUsd } from "@/lib/utils";
 
 type Booking = {
   id: string;
@@ -34,7 +34,7 @@ const initialBookings: Booking[] = [
     service: "Laptop Repair",
     technician: "Not Assigned",
     date: "November 28, 2026",
-    amount: "৳1,500",
+    amount: "$1,500",
     status: "Requested",
     payment: "Unpaid",
   },
@@ -43,7 +43,7 @@ const initialBookings: Booking[] = [
     service: "AC Servicing",
     technician: "Rahim Ahmed",
     date: "November 22, 2026",
-    amount: "৳2,000",
+    amount: "$2,000",
     status: "In Progress",
     payment: "Unpaid",
   },
@@ -52,7 +52,7 @@ const initialBookings: Booking[] = [
     service: "Mobile Repair",
     technician: "Karim Hasan",
     date: "November 18, 2026",
-    amount: "৳800",
+    amount: "$800",
     status: "Completed",
     payment: "Unpaid",
   },
@@ -66,7 +66,7 @@ function toBooking(item: ApiBooking): Booking {
     service: item.serviceName,
     technician: "Not Assigned",
     date: `${item.day} · ${item.time}`,
-    amount: item.price != null ? formatTaka(item.price) : "TBD",
+    amount: item.price != null ? formatUsd(item.price) : "USD",
     status: item.status || "Requested",
     payment: item.payment || "Unpaid",
   };

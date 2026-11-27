@@ -263,7 +263,7 @@ export default function AdminApprovalsPage() {
                   </p>
 
                   <p className="mt-2 text-sm font-semibold text-indigo-400">
-                    ৳{service.price.toLocaleString("en-IN")}
+                    ${service.price.toLocaleString("en-IN")}
                   </p>
                 </div>
               </div>
@@ -362,7 +362,7 @@ export default function AdminApprovalsPage() {
                 <div>
                   <p className="text-xs text-slate-500">Service Price</p>
                   <p className="mt-1 text-sm font-semibold text-indigo-400">
-                    ৳{selectedService.price.toLocaleString("en-IN")}
+                    ${selectedService.price.toLocaleString("en-IN")}
                   </p>
                 </div>
               </div>

@@ -151,7 +151,7 @@ export default function AdminTransactionsPage() {
   const stats = [
     {
       title: "Total Revenue",
-      value: `৳${totalRevenue.toLocaleString("en-IN")}`,
+      value: `$ ${totalRevenue.toLocaleString("en-IN")}`,
       icon: Wallet,
       color: "bg-indigo-500/10 text-indigo-400",
     },
@@ -163,7 +163,7 @@ export default function AdminTransactionsPage() {
     },
     {
       title: "Pending Amount",
-      value: `৳${pendingAmount.toLocaleString("en-IN")}`,
+      value: `$ ${pendingAmount.toLocaleString("en-IN")}`,
       icon: Clock,
       color: "bg-amber-500/10 text-amber-400",
     },
@@ -348,7 +348,7 @@ export default function AdminTransactionsPage() {
                   </td>
 
                   <td className="px-6 py-4 text-sm font-semibold">
-                    ৳{transaction.amount.toLocaleString("en-IN")}
+                    ${transaction.amount.toLocaleString("en-IN")}
                   </td>
 
                   <td className="px-6 py-4 text-sm text-slate-400">
@@ -418,7 +418,7 @@ export default function AdminTransactionsPage() {
 
               <p className="mt-4 text-sm text-slate-400">Transaction Amount</p>
               <h3 className="mt-1 text-3xl font-bold">
-                ৳{selectedTransaction.amount.toLocaleString("en-IN")}
+                ${selectedTransaction.amount.toLocaleString("en-IN")}
               </h3>
 
               <div className="mt-3">

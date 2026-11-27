@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Clock, MapPin, ShieldCheck } from "@/components/ui/icons";
 import { apiPost, getApiErrorMessage } from "@/lib/api";
-import { formatTaka } from "@/lib/utils";
+import { formatUsd } from "@/lib/utils";
 
 const TIMES = ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM"];
 
@@ -130,7 +130,7 @@ export function BookingCard({
       <p className="text-xs text-[#94A3B8]">Starting at</p>
 
       <p className="mt-1 text-3xl font-extrabold tracking-tight">
-        {formatTaka(price)}
+        {formatUsd(price)}
       </p>
 
       <ul className="mt-4 space-y-2.5 text-sm text-[#94A3B8]">

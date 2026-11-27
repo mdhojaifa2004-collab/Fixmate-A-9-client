@@ -339,7 +339,7 @@ export default function AdminBookingsPage() {
                   </td>
 
                   <td className="px-6 py-4 text-sm font-semibold">
-                    ৳{booking.amount.toLocaleString("en-IN")}
+                    ${booking.amount.toLocaleString("en-IN")}
                   </td>
 
                   <td className="px-6 py-4">
@@ -456,7 +456,7 @@ export default function AdminBookingsPage() {
                     <CreditCard size={14} /> Amount
                   </p>
                   <p className="mt-1 text-sm font-semibold text-indigo-400">
-                    ৳{selectedBooking.amount.toLocaleString("en-IN")}
+                    ${selectedBooking.amount.toLocaleString("en-IN")}
                   </p>
                 </div>
               </div>

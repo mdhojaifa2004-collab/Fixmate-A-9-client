@@ -31,7 +31,7 @@ const bookings = [
     service: "AC Servicing",
     technician: "Rahim Ahmed",
     date: "Nov 22, 2026",
-    amount: "৳1,500",
+    amount: "$1,500",
     status: "In Progress",
   },
   {
@@ -39,7 +39,7 @@ const bookings = [
     service: "Fridge Repair",
     technician: "Karim Hasan",
     date: "Nov 20, 2026",
-    amount: "৳1,200",
+    amount: "$1,200",
     status: "Completed",
   },
   {
@@ -47,7 +47,7 @@ const bookings = [
     service: "Phone Screen Repair",
     technician: "Sabbir Hossain",
     date: "Nov 18, 2026",
-    amount: "৳2,500",
+    amount: "$2,500",
     status: "Requested",
   },
   {
@@ -55,7 +55,7 @@ const bookings = [
     service: "Laptop Diagnostics",
     technician: "Rakib Khan",
     date: "Nov 15, 2026",
-    amount: "৳800",
+    amount: "$800",
     status: "Completed",
   },
 ];
@@ -307,7 +307,7 @@ export default function CustomerDashboardPage() {
             className="group rounded-2xl border border-[#293449] bg-[#151D2E] p-5 transition hover:border-[#6366F1]/60"
           >
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-500/10 text-xl text-green-400">
-              ৳
+              $
             </div>
 
             <h3 className="mt-4 font-semibold text-[#F8FAFC]">

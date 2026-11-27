@@ -8,8 +8,8 @@ import {
   Search, Star, MapPin, Clock, SlidersHorizontal, X,
 } from "@/components/ui/icons";
 import { SERVICES } from "@/data/services";
-import { formatTaka, getInitials } from "@/lib/utils";
 import type { Service, ServiceArea, ServiceCategory } from "@/types/service";
+import { formatUsd, getInitials } from "@/lib/utils";
 
 type Category = "All" | ServiceCategory;
 type Area = "All of Dhaka" | ServiceArea;
@@ -26,9 +26,9 @@ const CATEGORIES: readonly Category[] = ["All", "Phones", "Laptops", "AC and coo
 const AREAS: readonly Area[] = ["All of Dhaka", "Dhanmondi", "Gulshan", "Mirpur", "Uttara"];
 const PRICES: readonly PriceOption[] = [
   { id: "any", label: "Any price", test: () => true },
-  { id: "u1", label: "Under ৳1,000", test: (p) => p < 1000 },
-  { id: "m", label: "৳1,000 to ৳3,000", test: (p) => p >= 1000 && p <= 3000 },
-  { id: "o3", label: "Over ৳3,000", test: (p) => p > 3000 },
+  { id: "u1", label: "Under $1,000", test: (p) => p < 1000 },
+  { id: "m", label: "$1,000 to $3,000", test: (p) => p >= 1000 && p <= 3000 },
+  { id: "o3", label: "Over $3,000", test: (p) => p > 3000 },
 ];
 const SORTS: Record<SortKey, (a: Service, b: Service) => number> = {
   pop: (a, b) => b.pop - a.pop,
@@ -90,7 +90,7 @@ function ServiceCard({ s }: { s: Service }) {
         <div className="mt-auto flex items-center justify-between border-t border-[#293449] pt-3.5">
           <div>
             <span className="text-xs text-[#94A3B8]">From</span>
-            <div className="text-[19px] font-bold text-[#F8FAFC]">{formatTaka(s.price)}</div>
+            <div className="text-[19px] font-bold text-[#F8FAFC]">{formatUsd(s.price)}</div>
           </div>
           <Link
             href={`/services/${s.id}`}

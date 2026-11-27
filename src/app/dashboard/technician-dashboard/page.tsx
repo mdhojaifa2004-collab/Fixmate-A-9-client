@@ -72,7 +72,7 @@ export default function TechnicianDashboard() {
     },
     {
       title: "Total Earnings",
-      value: "৳18,500",
+      value: "$1,500",
       description: "Your total earnings",
       icon: Wallet,
       color: "#A5B4FC",

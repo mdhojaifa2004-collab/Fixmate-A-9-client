@@ -108,7 +108,7 @@ function RevenueChart() {
       <div className="mb-5 rounded-xl bg-[#101827] p-4">
         <p className="text-sm text-slate-400">Selected Month Revenue</p>
         <h3 className="mt-1 text-2xl font-bold">
-          ৳{selectedData?.amount.toLocaleString("en-IN")}
+          USD{selectedData?.amount.toLocaleString("en-IN")}
         </h3>
       </div>
 
@@ -122,7 +122,7 @@ function RevenueChart() {
               key={item.month}
               onClick={() => setSelectedMonth(item.month)}
               className="group flex h-full flex-1 flex-col items-center justify-end gap-2"
-              title={`${item.month}: ৳${item.amount.toLocaleString("en-IN")}`}
+              title={`${item.month}: USD ${item.amount.toLocaleString("en-IN")}`}
             >
               <div className="flex h-full w-full items-end justify-center">
                 <div
@@ -250,7 +250,7 @@ export default function AdminDashboard() {
     },
     {
       title: "Total Revenue",
-      value: "৳3,25,000",
+      value: "USD 3,25,000",
       change: "+15.8%",
       icon: Wallet,
       color: "bg-purple-500/10 text-purple-400",

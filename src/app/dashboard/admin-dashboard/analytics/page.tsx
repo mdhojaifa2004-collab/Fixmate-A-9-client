@@ -66,7 +66,7 @@ const periodOptions = [
 ];
 
 const formatMoney = (value: number) =>
-  `৳${value.toLocaleString("en-IN")}`;
+  `$ ${value.toLocaleString("en-IN")}`;
 
 export default function AdminAnalyticsPage() {
   const [period, setPeriod] = useState("year");
@@ -362,7 +362,7 @@ export default function AdminAnalyticsPage() {
                 stroke="#94A3B8"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(value) => `৳${value / 1000}k`}
+                tickFormatter={(value) => `$ ${value / 1000}k`}
               />
 
               <Tooltip

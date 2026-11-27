@@ -148,7 +148,7 @@ export default function TechnicianEarningsPage() {
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#F8FAFC]">
-                ৳{stat.amount.toLocaleString("en-BD")}
+                ${stat.amount.toLocaleString("en-BD")}
               </h2>
 
               <p className="mt-2 text-xs text-[#64748B]">
@@ -203,7 +203,7 @@ export default function TechnicianEarningsPage() {
                 stroke="#64748B"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(value) => `৳${value / 1000}k`}
+                tickFormatter={(value) => `$${value / 1000}k`}
               />
 
               <Tooltip
@@ -213,7 +213,7 @@ export default function TechnicianEarningsPage() {
                   borderRadius: "12px",
                   color: "#F8FAFC",
                 }}
-                formatter={(value) => [`৳${Number(value).toLocaleString("en-BD")}`, "Earnings"]}
+                formatter={(value) => [`$${Number(value).toLocaleString("en-BD")}`, "Earnings"]}
               />
 
               <Area
@@ -293,7 +293,7 @@ export default function TechnicianEarningsPage() {
                   </td>
 
                   <td className="px-5 py-4 text-sm font-semibold text-[#F8FAFC]">
-                    ৳{item.amount.toLocaleString("en-BD")}
+                    ${item.amount.toLocaleString("en-BD")}
                   </td>
 
                   <td className="px-5 py-4">

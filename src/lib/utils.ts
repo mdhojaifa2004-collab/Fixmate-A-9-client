@@ -1,6 +1,6 @@
-// Format a number as Bangladeshi Taka, for example 3500 -> "৳3,500".
-export function formatTaka(amount: number): string {
-  return "৳" + amount.toLocaleString("en-US");
+// Format a number as US Dollars, for example 3500 -> "$3,500".
+export function formatUsd(amount: number): string {
+  return "$" + amount.toLocaleString("en-US");
 }
 
 // Get the first letter of each word, for example "Rahim Uddin" -> "RU".

@@ -283,7 +283,7 @@ export default function TechnicianRequestsPage() {
                         Estimated Price
                       </p>
                       <p className="mt-1 text-xl font-bold">
-                        ৳{request.price.toLocaleString("en-BD")}
+                        ${request.price.toLocaleString("en-BD")}
                       </p>
                     </div>
 
