@@ -38,5 +38,21 @@ export const auth = betterAuth({
     enabled: true,
   },
   socialProviders,
+  user: {
+    additionalFields: {
+      // Public signup may choose customer or technician only.
+      // "admin" is coerced to "customer" here and must be assigned manually in the DB.
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "customer",
+        input: true,
+        transform: {
+          input: (value) =>
+            value === "technician" ? "technician" : "customer",
+        },
+      },
+    },
+  },
   database: mongodbAdapter(db, {client}),
 });

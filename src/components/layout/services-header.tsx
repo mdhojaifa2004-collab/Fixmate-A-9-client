@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wrench } from "@/components/ui/icons";
 import { ServiceArea } from '@/types/service';
+import { signIn } from '@/lib/auth-client';
 
 // Shared header for the services pages. It matches the navbar in the PDF.
 export function ServicesHeader() {
@@ -34,16 +35,16 @@ export function ServicesHeader() {
 
         <div className="ml-auto flex gap-2 sm:gap-3">
           <Link
-            href="/login"
+            href="/sign-in"
             className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
           >
-            Sign in
+            Sign In
           </Link>
           <Link
-            href="/register"
+            href="/sign-up"
             className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"
           >
-            Sign up
+            Sign Up
           </Link>
         </div>
       </div>

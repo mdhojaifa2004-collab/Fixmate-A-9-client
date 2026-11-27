@@ -75,6 +75,7 @@ export default function SignUpForm() {
         name: name.trim(),
         email,
         password,
+        role,
       });
 
       if (error) {
