@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useState } from "react";
+import CheckoutCard from "@/components/customer/checkout-card";
 import Link from "next/link";
 
 const stats = [
@@ -74,7 +76,8 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${
-        styles[status] || "border-[#293449] bg-[#293449]/30 text-[#94A3B8]"
+        styles[status] ||
+        "border-[#293449] bg-[#293449]/30 text-[#94A3B8]"
       }`}
     >
       {status}
@@ -100,6 +103,14 @@ function SectionHeading({
 export default function CustomerDashboardPage() {
   const activeBooking = bookings[0];
 
+  // Controls Checkout Card visibility
+  const [showCheckout, setShowCheckout] = useState(false);
+
+  // Open Checkout Card
+  const handlePayout = () => {
+    setShowCheckout(true);
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       {/* Welcome Section */}
@@ -119,14 +130,53 @@ export default function CustomerDashboardPage() {
           </p>
         </div>
 
-        <Link
-          href="/services"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
-        >
-          <span className="text-lg">+</span>
-          Book a Service
-        </Link>
+        {/* Dashboard Buttons */}
+        <div className="flex shrink-0 flex-col gap-3">
+          <Link
+            href="/services"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
+          >
+            <span className="text-lg">+</span>
+            Book a Service
+          </Link>
+
+          <button
+            type="button"
+            onClick={handlePayout}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-semibold text-indigo-300 transition hover:bg-indigo-500/20"
+          >
+            <span>$</span>
+            Pay Out with Stripe
+            <span>→</span>
+          </button>
+        </div>
       </section>
+
+      {/* Stripe Checkout Card */}
+      {showCheckout && (
+        <section className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5 sm:p-7">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#F8FAFC]">
+                Stripe Payment
+              </h2>
+              <p className="mt-1 text-sm text-[#94A3B8]">
+                Select your preferred payment amount.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCheckout(false)}
+              className="rounded-lg border border-[#293449] px-3 py-2 text-sm text-[#94A3B8] transition hover:bg-[#293449] hover:text-white"
+            >
+              Close ✕
+            </button>
+          </div>
+
+          <CheckoutCard />
+        </section>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

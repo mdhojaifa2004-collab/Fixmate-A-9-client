@@ -2,6 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import CheckoutCard from "@/components/customer/checkout-card";
+
 
 type Booking = {
   _id: string;
