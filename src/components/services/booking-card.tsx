@@ -2,8 +2,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Clock, MapPin, ShieldCheck } from "@/components/ui/icons";
 import { apiPost, getApiErrorMessage } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 import { formatUsd } from "@/lib/utils";
 
 const TIMES = ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM"];
@@ -12,7 +14,7 @@ type BookingCardProps = {
   price: number;
   time: string;
   serviceArea: string;
-  serviceId?: string | number;
+  serviceId: string;
   serviceName?: string;
 };
 
@@ -20,6 +22,53 @@ type SaveBookingResponse = {
   success: boolean;
   booking: { _id: string };
 };
+
+const BANGLA_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+function normalizePhoneNumber(value: string): string | null {
+  const asciiPhone = Array.from(value, (character) => {
+    const digit = BANGLA_DIGITS.indexOf(character);
+    return digit === -1 ? character : String(digit);
+  })
+    .join("")
+    .replace(/[\s().-]/g, "");
+
+  const internationalPhone = asciiPhone.startsWith("00")
+    ? `+${asciiPhone.slice(2)}`
+    : asciiPhone;
+
+  const bangladeshNumber = internationalPhone.startsWith("+880")
+    ? internationalPhone.slice(4)
+    : internationalPhone.startsWith("880")
+      ? internationalPhone.slice(3)
+      : null;
+
+  if (bangladeshNumber !== null) {
+    const mobileNumber = bangladeshNumber.startsWith("0")
+      ? bangladeshNumber.slice(1)
+      : bangladeshNumber;
+
+    return /^1[3-9]\d{8}$/.test(mobileNumber)
+      ? `+880${mobileNumber}`
+      : null;
+  }
+
+  if (internationalPhone.startsWith("01")) {
+    return /^01[3-9]\d{8}$/.test(internationalPhone)
+      ? `+880${internationalPhone.slice(1)}`
+      : null;
+  }
+
+  if (/^\+[1-9]\d{6,14}$/.test(internationalPhone)) {
+    return internationalPhone;
+  }
+
+  if (/^[1-9]\d{6,14}$/.test(internationalPhone)) {
+    return `+${internationalPhone}`;
+  }
+
+  return null;
+}
 
 // Local date: YYYY-MM-DD
 function getTodayDate() {
@@ -53,17 +102,33 @@ export function BookingCard({
   serviceId,
   serviceName,
 }: BookingCardProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Better Auth session: booking is only allowed for verified customers.
+  const { data: session, isPending } = authClient.useSession();
+
   const [today, setToday] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState(TIMES[1]);
+
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [problem, setProblem] = useState("");
 
   const [requested, setRequested] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const returnTo =
+    serviceId != null ? `/services/${serviceId}` : pathname || "/services";
+  const signInUrl = `/sign-in?callbackURL=${encodeURIComponent(returnTo)}`;
+
   // Browser-এর বর্তমান তারিখ নেওয়া
   useEffect(() => {
     const currentDate = getTodayDate();
+    // Client-only initialization after mount avoids a hydration mismatch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setToday(currentDate);
     setSelectedDate(currentDate);
   }, []);
@@ -82,10 +147,40 @@ export function BookingCard({
 
   // Booking request
   async function handleBook() {
-    if (saving) return;
+    if (saving || isPending) return;
 
     setRequested(false);
     setError(null);
+
+    // Verify the session before calling the protected API.
+    if (!session?.user) {
+      router.push(signInUrl);
+      return;
+    }
+
+    if (session.user.role !== "customer") {
+      setError(
+        "Only customer accounts can book a service. Please sign in with a customer account."
+      );
+      return;
+    }
+
+    const normalizedPhone = normalizePhoneNumber(phone);
+
+    if (!normalizedPhone) {
+      setError("Enter a valid contact phone number.");
+      return;
+    }
+
+    if (address.trim().length < 10) {
+      setError("Enter your full service address (at least 10 characters).");
+      return;
+    }
+
+    if (problem.trim().length < 20) {
+      setError("Describe the problem in at least 20 characters.");
+      return;
+    }
 
     if (!selectedDate) {
       setError("Please select a repair date.");
@@ -113,10 +208,30 @@ export function BookingCard({
         time: selectedTime,
         price,
         serviceArea,
+
+        customerPhone: normalizedPhone,
+        address: address.trim(),
+        problemDescription: problem.trim(),
       });
 
       setRequested(true);
     } catch (err) {
+      const status =
+        typeof err === "object" && err !== null && "status" in err
+          ? (err as { status?: number }).status
+          : undefined;
+
+      // A stale/expired session should go back to sign in, not show a raw 401.
+      if (status === 401) {
+        router.push(signInUrl);
+        return;
+      }
+
+      if (status === 403) {
+        setError("Only customer accounts can book a service.");
+        return;
+      }
+
       setError(
         getApiErrorMessage(err, "Booking failed. Please try again later.")
       );
@@ -150,6 +265,49 @@ export function BookingCard({
         </li>
       </ul>
 
+      {/* Contact details required by the booking API */}
+      <div className="mt-5 grid gap-2">
+        <p className="text-sm font-semibold">Contact details</p>
+
+        <label htmlFor="booking-phone" className="sr-only">
+          Phone number
+        </label>
+        <input
+          id="booking-phone"
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="Phone number (e.g. 01712345678)"
+          autoComplete="tel"
+          className="h-11 w-full rounded-lg border border-[#293449] bg-[#090F1D] px-3 text-sm text-[#F8FAFC] outline-none transition placeholder:text-[#64748B] focus:border-[#6366F1]"
+        />
+
+        <label htmlFor="booking-address" className="sr-only">
+          Service address
+        </label>
+        <input
+          id="booking-address"
+          type="text"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Service address"
+          autoComplete="street-address"
+          className="h-11 w-full rounded-lg border border-[#293449] bg-[#090F1D] px-3 text-sm text-[#F8FAFC] outline-none transition placeholder:text-[#64748B] focus:border-[#6366F1]"
+        />
+
+        <label htmlFor="booking-problem" className="sr-only">
+          Problem description
+        </label>
+        <textarea
+          id="booking-problem"
+          value={problem}
+          onChange={(e) => setProblem(e.target.value)}
+          placeholder="Describe the problem"
+          rows={3}
+          className="w-full resize-none rounded-lg border border-[#293449] bg-[#090F1D] px-3 py-2.5 text-sm text-[#F8FAFC] outline-none transition placeholder:text-[#64748B] focus:border-[#6366F1]"
+        />
+      </div>
+
       {/* Dynamic date picker */}
       <p className="mt-5 text-sm font-semibold">Choose a repair date</p>
 
@@ -178,11 +336,10 @@ export function BookingCard({
             type="button"
             onClick={() => chooseTime(slot)}
             aria-pressed={selectedTime === slot}
-            className={`h-10 rounded-lg border text-sm font-semibold transition ${
-              selectedTime === slot
-                ? "border-[#6366F1] bg-[#6366F1]/10 text-[#F8FAFC]"
-                : "border-[#293449] text-[#94A3B8] hover:border-[#A5B4FC]"
-            }`}
+            className={`h-10 rounded-lg border text-sm font-semibold transition ${selectedTime === slot
+              ? "border-[#6366F1] bg-[#6366F1]/10 text-[#F8FAFC]"
+              : "border-[#293449] text-[#94A3B8] hover:border-[#A5B4FC]"
+              }`}
           >
             {slot}
           </button>
@@ -193,7 +350,7 @@ export function BookingCard({
       <button
         type="button"
         onClick={handleBook}
-        disabled={saving || !today}
+        disabled={saving || !today || isPending}
         aria-busy={saving}
         className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#6366F1] text-[15px] font-semibold text-[#F8FAFC] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
       >

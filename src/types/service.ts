@@ -45,3 +45,37 @@ export type Service = {
   techReply: string;
   relatedIds: number[];
 };
+
+export type PublicService = {
+  _id: string;
+  title: string;
+  price: number;
+  cat: string;
+  description?: string;
+  area?: string;
+  serviceArea?: string;
+  time?: string;
+  estimatedDuration?: string;
+  tech?: string;
+  image?: string;
+  rate?: number;
+  reviewCount?: number;
+  pop?: number;
+  included?: string[];
+  info?: ServiceInfoRow[];
+  techRole?: string;
+  techExperience?: string;
+  techReply?: string;
+  reviews?: ServiceReview[];
+};
+
+export type PublicServicesResponse = {
+  success: boolean;
+  count: number;
+  items: PublicService[];
+};
+
+export type PublicServiceResponse = {
+  success: boolean;
+  service: PublicService;
+};

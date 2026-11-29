@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Wrench } from "@/components/ui/icons";
 
 type LogoProps = {
@@ -7,7 +8,7 @@ type LogoProps = {
 
 export function Logo({ className = "", href = "/" }: LogoProps) {
   return (
-    <a
+    <Link
       href={href}
       aria-label="FixMate home"
       className={`group inline-flex items-center gap-2.5 rounded-lg ${className}`}
@@ -22,6 +23,6 @@ export function Logo({ className = "", href = "/" }: LogoProps) {
       <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
         FixMate
       </span>
-    </a>
+    </Link>
   );
 }

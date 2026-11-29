@@ -953,7 +953,7 @@ export function HomeMain() {
                 </Button>
 
                 <Button
-                  href="/become-a-technician"
+                  href="/sign-up"
                   variant="secondary"
                   size="lg"
                   className="w-full sm:w-auto"

@@ -250,9 +250,13 @@ export default function ActiveJobsPage() {
                     Scheduled Job
                   </span>
                   <span className="font-semibold text-white">
-                    ${job.price.toLocaleString("en-BD")}
+                    $
+                    {job.price.toLocaleString("en-BD")}
                   </span>
                 </div>
+
+
+
 
                 {/* Progress */}
                 <div className="mt-6">

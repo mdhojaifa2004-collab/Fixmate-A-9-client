@@ -5,12 +5,22 @@ export const metadata: Metadata = {
   title: "Sign in | FixMate",
 };
 
-export default function SignInPage() {
+type SignInPageProps = {
+  searchParams: Promise<{ callbackURL?: string | string[] }>;
+};
+
+export default async function SignInPage({ searchParams }: SignInPageProps) {
+  const params = await searchParams;
+  const rawCallback = params.callbackURL;
+  const callbackURL = Array.isArray(rawCallback)
+    ? rawCallback[0]
+    : rawCallback;
+
   return (
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
       <p className="mb-6 mt-2 text-[#94A3B8]">Sign in to manage your bookings and payments.</p>
-      <SignInForm />
+      <SignInForm callbackURL={callbackURL} />
     </>
   );
 }

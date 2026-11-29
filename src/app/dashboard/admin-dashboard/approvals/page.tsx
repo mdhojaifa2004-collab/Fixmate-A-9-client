@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   ClipboardCheck,
@@ -11,79 +11,95 @@ import {
   Eye,
   Check,
   X,
-  RotateCcw,
 } from "lucide-react";
+import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
 
-type ApprovalStatus = "Pending" | "Approved" | "Rejected";
+type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Unreviewed";
+type ApprovalFilter = "All" | ApprovalStatus;
 
 type Service = {
-  id: number;
-  title: string;
-  technician: string;
-  email: string;
-  category: string;
-  price: number;
-  description: string;
-  submitted: string;
-  status: ApprovalStatus;
+  _id: string;
+  title?: string;
+  name?: string;
+  tech?: string;
+  technicianName?: string;
+  technicianEmail?: string;
+  email?: string;
+  cat?: string;
+  category?: string;
+  price?: number | string | null;
+  description?: string;
+  createdAt?: string | null;
+  submitted?: string;
+  approvalStatus?: string | null;
+  isAvailable?: boolean | null;
 };
 
-const initialServices: Service[] = [
-  {
-    id: 1,
-    title: "Inverter AC PCB Repair",
-    technician: "Rahim Uddin",
-    email: "rahim@example.com",
-    category: "AC Repair",
-    price: 1500,
-    description:
-      "Professional inverter AC PCB diagnosis and repair service with proper testing.",
-    submitted: "Nov 20, 2026",
-    status: "Pending",
-  },
-  {
-    id: 2,
-    title: "Gaming Laptop Thermal Repaste",
-    technician: "Nusrat Jahan",
-    email: "nusrat@example.com",
-    category: "Laptop Repair",
-    price: 1200,
-    description:
-      "Gaming laptop thermal paste replacement and cooling performance check.",
-    submitted: "Nov 21, 2026",
-    status: "Pending",
-  },
-  {
-    id: 3,
-    title: "Smart TV Software Reset",
-    technician: "Imran Khan",
-    email: "imran@example.com",
-    category: "TV Repair",
-    price: 800,
-    description:
-      "Smart TV software troubleshooting, reset and basic system configuration.",
-    submitted: "Nov 22, 2026",
-    status: "Pending",
-  },
-  {
-    id: 4,
-    title: "Washing Machine Repair",
-    technician: "Hasan Mahmud",
-    email: "hasan@example.com",
-    category: "Appliance Repair",
-    price: 1000,
-    description:
-      "Washing machine inspection and common mechanical problem repair.",
-    submitted: "Nov 18, 2026",
-    status: "Approved",
-  },
-];
+type ServicesResponse = {
+  success: boolean;
+  count: number;
+  items: Service[];
+};
+
+type ApprovalResponse = {
+  success: boolean;
+  service: Service;
+};
+
+function getApprovalStatus(status?: string | null): ApprovalStatus {
+  switch (status?.toLowerCase()) {
+    case "pending":
+      return "Pending";
+    case "approved":
+      return "Approved";
+    case "rejected":
+      return "Rejected";
+    default:
+      return "Unreviewed";
+  }
+}
+
+function getServiceTitle(service: Service): string {
+  return service.title || service.name || "Untitled service";
+}
+
+function getTechnicianName(service: Service): string {
+  return service.tech || service.technicianName || "Not provided";
+}
+
+function getCategory(service: Service): string {
+  return service.cat || service.category || "Not provided";
+}
+
+function formatPrice(price?: number | string | null): string {
+  if (price == null || price === "") return "Not provided";
+
+  const amount = Number(price);
+  return Number.isFinite(amount)
+    ? `$${amount.toLocaleString("en-IN")}`
+    : "Not provided";
+}
+
+function formatSubmittedDate(service: Service): string {
+  const value = service.createdAt || service.submitted;
+  if (!value) return "Date not available";
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+}
 
 function StatusBadge({ status }: { status: ApprovalStatus }) {
   const styles = {
     Pending: "bg-amber-500/10 text-amber-400",
     Approved: "bg-green-500/10 text-green-400",
     Rejected: "bg-red-500/10 text-red-400",
+    Unreviewed: "bg-amber-500/10 text-amber-400",
   };
 
   return (
@@ -94,46 +110,108 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
 }
 
 export default function AdminApprovalsPage() {
-  const [services, setServices] = useState(initialServices);
+  const [services, setServices] = useState<Service[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [updatingServiceId, setUpdatingServiceId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState<ApprovalFilter>("All");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    apiGet<ServicesResponse>("/api/admin/services")
+      .then((response) => {
+        if (!response.success || !Array.isArray(response.items)) {
+          throw new Error("The Admin services API returned an invalid response.");
+        }
+
+        if (response.items.some((service) => !service._id)) {
+          throw new Error("A service record is missing its MongoDB _id.");
+        }
+
+        if (!cancelled) setServices(response.items);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            getApiErrorMessage(error, "Could not load service submissions.")
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredServices = useMemo(() => {
     return services.filter((service) => {
+      const title = getServiceTitle(service).toLowerCase();
+      const technician = getTechnicianName(service).toLowerCase();
+      const category = getCategory(service).toLowerCase();
       const matchesSearch =
-        service.title.toLowerCase().includes(search.toLowerCase()) ||
-        service.technician.toLowerCase().includes(search.toLowerCase()) ||
-        service.category.toLowerCase().includes(search.toLowerCase());
+        title.includes(search.toLowerCase()) ||
+        technician.includes(search.toLowerCase()) ||
+        category.includes(search.toLowerCase());
 
       const matchesFilter =
-        filter === "All" || service.status === filter;
+        filter === "All" ||
+        getApprovalStatus(service.approvalStatus) === filter;
 
       return matchesSearch && matchesFilter;
     });
   }, [services, search, filter]);
 
   const pendingCount = services.filter(
-    (service) => service.status === "Pending"
+    (service) =>
+      ["Pending", "Unreviewed"].includes(
+        getApprovalStatus(service.approvalStatus)
+      )
   ).length;
 
   const approvedCount = services.filter(
-    (service) => service.status === "Approved"
+    (service) => getApprovalStatus(service.approvalStatus) === "Approved"
   ).length;
 
   const rejectedCount = services.filter(
-    (service) => service.status === "Rejected"
+    (service) => getApprovalStatus(service.approvalStatus) === "Rejected"
   ).length;
 
-  const updateStatus = (id: number, status: ApprovalStatus) => {
-    setServices((previous) =>
-      previous.map((service) =>
-        service.id === id ? { ...service, status } : service
-      )
-    );
+  async function updateStatus(id: string, status: "approved" | "rejected") {
+    setUpdatingServiceId(id);
+    setActionError(null);
 
-    setSelectedService(null);
-  };
+    try {
+      const response = await apiPatch<ApprovalResponse>(
+        `/api/admin/services/${encodeURIComponent(id)}/approval`,
+        { status }
+      );
+
+      if (!response.success || !response.service?._id) {
+        throw new Error("The service approval API returned an invalid response.");
+      }
+
+      const updatedService = response.service;
+      setServices((previous) =>
+        previous.map((service) =>
+          service._id === updatedService._id ? updatedService : service
+        )
+      );
+      setSelectedService(null);
+    } catch (error) {
+      setActionError(
+        getApiErrorMessage(error, "Could not update this service.")
+      );
+    } finally {
+      setUpdatingServiceId(null);
+    }
+  }
 
   const stats = [
     {
@@ -225,22 +303,50 @@ export default function AdminApprovalsPage() {
 
             <select
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => setFilter(e.target.value as ApprovalFilter)}
               className="rounded-xl border border-[#293449] bg-[#101827] px-4 py-3 text-sm text-slate-300 outline-none focus:border-indigo-500"
             >
               <option value="All">All Submissions</option>
+              <option value="Unreviewed">Unreviewed</option>
               <option value="Pending">Pending</option>
               <option value="Approved">Approved</option>
               <option value="Rejected">Rejected</option>
             </select>
           </div>
+
+          {actionError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+            >
+              {actionError}
+            </p>
+          )}
         </div>
 
         {/* Service Cards */}
         <div className="divide-y divide-[#253044]">
-          {filteredServices.map((service) => (
+          {loading ? (
+            <div className="p-12 text-center text-sm text-slate-400">
+              Loading service submissions...
+            </div>
+          ) : loadError ? (
             <div
-              key={service.id}
+              role="alert"
+              className="p-12 text-center text-sm text-red-400"
+            >
+              {loadError}
+            </div>
+          ) : filteredServices.length === 0 ? (
+            <div className="p-12 text-center text-sm text-slate-400">
+              {services.length === 0
+                ? "No service submissions found."
+                : "No services match your search or filter."}
+            </div>
+          ) : (
+            filteredServices.map((service) => (
+            <div
+              key={service._id}
               className="flex flex-col justify-between gap-5 p-5 transition hover:bg-[#1c2940]/30 sm:flex-row sm:items-center sm:p-6"
             >
               <div className="flex min-w-0 gap-4">
@@ -250,26 +356,30 @@ export default function AdminApprovalsPage() {
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="font-semibold">{service.title}</h3>
-                    <StatusBadge status={service.status} />
+                    <h3 className="font-semibold">{getServiceTitle(service)}</h3>
+                    <StatusBadge
+                      status={getApprovalStatus(service.approvalStatus)}
+                    />
                   </div>
 
                   <p className="mt-2 text-sm text-slate-400">
-                    Technician: {service.technician}
+                    Technician: {getTechnicianName(service)}
                   </p>
 
                   <p className="mt-1 text-xs text-slate-500">
-                    {service.category} · Submitted {service.submitted}
+                    {getCategory(service)} · Submitted{" "}
+                    {formatSubmittedDate(service)}
                   </p>
 
                   <p className="mt-2 text-sm font-semibold text-indigo-400">
-                    ${service.price.toLocaleString("en-IN")}
+                    {formatPrice(service.price)}
                   </p>
                 </div>
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setSelectedService(service)}
                   className="flex items-center gap-2 rounded-lg border border-[#293449] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-[#293449]"
                 >
@@ -277,41 +387,37 @@ export default function AdminApprovalsPage() {
                   Details
                 </button>
 
-                {service.status === "Pending" ? (
+                {["Pending", "Unreviewed"].includes(
+                  getApprovalStatus(service.approvalStatus)
+                ) && (
                   <>
                     <button
-                      onClick={() => updateStatus(service.id, "Approved")}
+                      type="button"
+                      disabled={updatingServiceId !== null}
+                      aria-busy={updatingServiceId === service._id}
+                      onClick={() => updateStatus(service._id, "approved")}
                       className="flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-green-500"
                     >
                       <Check size={15} />
-                      Approve
+                      {updatingServiceId === service._id
+                        ? "Saving..."
+                        : "Approve"}
                     </button>
 
                     <button
-                      onClick={() => updateStatus(service.id, "Rejected")}
+                      type="button"
+                      disabled={updatingServiceId !== null}
+                      onClick={() => updateStatus(service._id, "rejected")}
                       className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/20"
                     >
                       <X size={15} />
                       Reject
                     </button>
                   </>
-                ) : (
-                  <button
-                    onClick={() => updateStatus(service.id, "Pending")}
-                    className="flex items-center gap-2 rounded-lg border border-[#293449] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-[#293449]"
-                  >
-                    <RotateCcw size={14} />
-                    Undo
-                  </button>
                 )}
               </div>
             </div>
-          ))}
-
-          {filteredServices.length === 0 && (
-            <div className="p-12 text-center text-sm text-slate-400">
-              No service submissions found.
-            </div>
+            ))
           )}
         </div>
       </section>
@@ -340,29 +446,39 @@ export default function AdminApprovalsPage() {
             <div className="mt-6 space-y-4">
               <div>
                 <p className="text-xs text-slate-500">Service Title</p>
-                <p className="mt-1 font-semibold">{selectedService.title}</p>
+                <p className="mt-1 font-semibold">
+                  {getServiceTitle(selectedService)}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-slate-500">Technician</p>
-                  <p className="mt-1 text-sm">{selectedService.technician}</p>
+                  <p className="mt-1 text-sm">
+                    {getTechnicianName(selectedService)}
+                  </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-500">Category</p>
-                  <p className="mt-1 text-sm">{selectedService.category}</p>
+                  <p className="mt-1 text-sm">
+                    {getCategory(selectedService)}
+                  </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-500">Email</p>
-                  <p className="mt-1 break-all text-sm">{selectedService.email}</p>
+                  <p className="mt-1 break-all text-sm">
+                    {selectedService.technicianEmail ||
+                      selectedService.email ||
+                      "Not provided"}
+                  </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-500">Service Price</p>
                   <p className="mt-1 text-sm font-semibold text-indigo-400">
-                    ${selectedService.price.toLocaleString("en-IN")}
+                    {formatPrice(selectedService.price)}
                   </p>
                 </div>
               </div>
@@ -370,29 +486,42 @@ export default function AdminApprovalsPage() {
               <div>
                 <p className="text-xs text-slate-500">Description</p>
                 <p className="mt-2 rounded-xl bg-[#101827] p-4 text-sm leading-6 text-slate-300">
-                  {selectedService.description}
+                  {selectedService.description || "No description provided."}
                 </p>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-500">
-                  Submitted: {selectedService.submitted}
+                  Submitted: {formatSubmittedDate(selectedService)}
                 </span>
-                <StatusBadge status={selectedService.status} />
+                <StatusBadge
+                  status={getApprovalStatus(selectedService.approvalStatus)}
+                />
               </div>
             </div>
 
-            {selectedService.status === "Pending" && (
+            {["Pending", "Unreviewed"].includes(
+              getApprovalStatus(selectedService.approvalStatus)
+            ) && (
               <div className="mt-6 flex flex-wrap justify-end gap-3">
                 <button
-                  onClick={() => updateStatus(selectedService.id, "Rejected")}
+                  type="button"
+                  disabled={updatingServiceId !== null}
+                  onClick={() =>
+                    updateStatus(selectedService._id, "rejected")
+                  }
                   className="rounded-xl bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-400 hover:bg-red-500/20"
                 >
                   Reject
                 </button>
 
                 <button
-                  onClick={() => updateStatus(selectedService.id, "Approved")}
+                  type="button"
+                  disabled={updatingServiceId !== null}
+                  aria-busy={updatingServiceId === selectedService._id}
+                  onClick={() =>
+                    updateStatus(selectedService._id, "approved")
+                  }
                   className="rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-500"
                 >
                   Approve Service

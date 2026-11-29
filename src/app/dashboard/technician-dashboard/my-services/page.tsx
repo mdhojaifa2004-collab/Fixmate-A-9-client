@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiGet, apiPost } from "@/lib/api";
 import {
   Plus,
   Search,
@@ -11,10 +12,11 @@ import {
   X,
   Check,
   SlidersHorizontal,
+  RefreshCw,
 } from "lucide-react";
 
 type Service = {
-  id: number;
+  id: string;
   name: string;
   category: string;
   description: string;
@@ -23,35 +25,32 @@ type Service = {
   status: "Approved" | "In review" | "Rejected";
 };
 
-const initialServices: Service[] = [
-  {
-    id: 1,
-    name: "AC Servicing",
-    category: "Air Conditioning",
-    description: "Professional AC servicing and maintenance.",
-    price: 1500,
-    bookings: 24,
-    status: "Approved",
-  },
-  {
-    id: 2,
-    name: "Refrigerator Repair",
-    category: "Home Appliance",
-    description: "Refrigerator troubleshooting and repair.",
-    price: 2000,
-    bookings: 18,
-    status: "Approved",
-  },
-  {
-    id: 3,
-    name: "Laptop Repair",
-    category: "Electronics",
-    description: "Laptop hardware and software repair.",
-    price: 1200,
-    bookings: 12,
-    status: "In review",
-  },
-];
+type ApiService = {
+  _id?: string;
+  id?: string;
+  title?: string;
+  name?: string;
+  category?: string | null;
+  cat?: string | null;
+  description?: string | null;
+  basePrice?: number;
+  price?: number;
+  approvalStatus?: string;
+  bookings?: number;
+};
+
+type ServicesResponse = {
+  success: boolean;
+  services?: ApiService[];
+  items?: ApiService[];
+  message?: string;
+};
+
+type CreateServiceResponse = {
+  success: boolean;
+  message?: string;
+  service: ApiService;
+};
 
 const emptyForm = {
   name: "",
@@ -59,6 +58,12 @@ const emptyForm = {
   description: "",
   price: "",
 };
+
+function getStatus(status?: string): Service["status"] {
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return "In review";
+}
 
 function StatusBadge({ status }: { status: Service["status"] }) {
   const styles = {
@@ -74,14 +79,62 @@ function StatusBadge({ status }: { status: Service["status"] }) {
   );
 }
 
+function mapService(item: ApiService): Service {
+  return {
+    id: String(item._id ?? item.id ?? ""),
+    name: item.title ?? item.name ?? "Untitled Service",
+    category: item.category ?? item.cat ?? "",
+    description: item.description ?? "",
+    price: Number(item.basePrice ?? item.price ?? 0),
+    bookings: Number(item.bookings ?? 0),
+    status: getStatus(item.approvalStatus),
+  };
+}
+
 export default function MyServicesPage() {
-  const [services, setServices] = useState(initialServices);
+  const [services, setServices] = useState<Service[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  // Load technician services from MongoDB
+  const loadServices = async () => {
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const result = await apiGet<ServicesResponse>(
+        "/api/technician/services"
+      );
+
+      if (!result.success) {
+        throw new Error(result.message || "Failed to load services.");
+      }
+
+      setServices(
+        (result.services ?? result.items ?? []).map(mapService)
+      );
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Could not load services."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadServices();
+  }, []);
 
   const openAddModal = () => {
     setEditingId(null);
@@ -100,57 +153,58 @@ export default function MyServicesPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const price = Number(formData.price);
 
     if (!Number.isFinite(price) || price <= 0) {
-      alert("Please enter a valid service price.");
+      alert("Please enter a valid USD price.");
       return;
     }
 
     if (editingId !== null) {
-      setServices((previous) =>
-        previous.map((service) =>
-          service.id === editingId
-            ? {
-              ...service,
-              ...formData,
-              price,
-            }
-            : service
-        )
-      );
-    } else {
-      const newService: Service = {
-        id: Date.now(),
-        name: formData.name,
-        category: formData.category,
-        description: formData.description,
-        price,
-        bookings: 0,
-        status: "In review",
-      };
-
-      setServices((previous) => [newService, ...previous]);
+      alert("Edit API এখনো যুক্ত করা হয়নি।");
+      return;
     }
 
-    setModalOpen(false);
-    setFormData(emptyForm);
-    setEditingId(null);
+    setSubmitting(true);
+
+    try {
+      const result = await apiPost<CreateServiceResponse>(
+        "/api/services",
+        {
+          name: formData.name.trim(),
+          category: formData.category,
+          description: formData.description.trim(),
+          price,
+        }
+      );
+
+      if (!result.success || !result.service) {
+        throw new Error(result.message || "Service creation failed.");
+      }
+
+      await loadServices();
+
+      alert("Service submitted successfully for admin approval!");
+
+      setModalOpen(false);
+      setFormData(emptyForm);
+      setEditingId(null);
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDelete = (id: number) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this service?"
-    );
-
-    if (!confirmed) return;
-
-    setServices((previous) =>
-      previous.filter((service) => service.id !== id)
-    );
+  const handleDelete = (id: string) => {
+    alert("Delete API এখনো যুক্ত করা হয়নি।");
   };
 
   const filteredServices = services.filter((service) => {
@@ -177,6 +231,12 @@ export default function MyServicesPage() {
     (service) => service.status === "In review"
   ).length;
 
+  const formatUsd = (amount: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(amount);
+
   return (
     <div className="space-y-7">
       {/* Header */}
@@ -188,13 +248,24 @@ export default function MyServicesPage() {
           </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
-        >
-          <Plus size={19} />
-          Add New Service
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={loadServices}
+            disabled={loading}
+            className="flex items-center justify-center gap-2 rounded-xl border border-[#293449] px-4 py-3 text-sm text-white hover:bg-[#293449] disabled:opacity-50"
+          >
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+
+          <button
+            onClick={openAddModal}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+          >
+            <Plus size={19} />
+            Add New Service
+          </button>
+        </div>
       </section>
 
       {/* Statistics */}
@@ -262,6 +333,18 @@ export default function MyServicesPage() {
           </p>
         </div>
 
+        {loadError && (
+          <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+            {loadError}
+            <button
+              onClick={loadServices}
+              className="ml-2 underline"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
         <div className="overflow-hidden rounded-2xl border border-[#293449] bg-[#151D2E]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px] text-left text-sm">
@@ -277,75 +360,84 @@ export default function MyServicesPage() {
               </thead>
 
               <tbody className="divide-y divide-[#293449]">
-                {filteredServices.map((service) => (
-                  <tr key={service.id}>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-[#A5B4FC]">
-                          <Wrench size={19} />
-                        </div>
-                        <div>
-                          <p className="font-medium text-white">
-                            {service.name}
-                          </p>
-                          <p className="mt-1 max-w-[200px] truncate text-xs text-[#94A3B8]">
-                            {service.description}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-5 py-4 text-[#94A3B8]">
-                      {service.category}
-                    </td>
-
-                    <td className="px-5 py-4 font-medium">
-                      {new Intl.NumberFormat("en-US", {
-                        style: "currency",
-                        currency: "USD",
-                      }).format(service.price)}                    </td>
-
-                    <td className="px-5 py-4">{service.bookings}</td>
-
-                    <td className="px-5 py-4">
-                      <StatusBadge status={service.status} />
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => openEditModal(service)}
-                          className="rounded-lg border border-[#293449] p-2 text-[#A5B4FC] transition hover:bg-indigo-500/10"
-                          aria-label="Edit service"
-                        >
-                          <Pencil size={17} />
-                        </button>
-
-                        <button
-                          onClick={() => handleDelete(service.id)}
-                          className="rounded-lg border border-[#293449] p-2 text-red-400 transition hover:bg-red-500/10"
-                          aria-label="Delete service"
-                        >
-                          <Trash2 size={17} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-                {filteredServices.length === 0 && (
+                {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center">
-                      <Wrench
-                        size={35}
-                        className="mx-auto mb-3 text-[#64748B]"
-                      />
-                      <p className="font-medium">No services found</p>
-                      <p className="mt-1 text-sm text-[#94A3B8]">
-                        Try another search or add a new service.
-                      </p>
+                    <td colSpan={6} className="px-5 py-12 text-center text-[#94A3B8]">
+                      Loading your services...
                     </td>
                   </tr>
+                ) : (
+                  <>
+                    {filteredServices.map((service) => (
+                      <tr key={service.id}>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-[#A5B4FC]">
+                              <Wrench size={19} />
+                            </div>
+
+                            <div>
+                              <p className="font-medium text-white">
+                                {service.name}
+                              </p>
+                              <p className="mt-1 max-w-[200px] truncate text-xs text-[#94A3B8]">
+                                {service.description}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4 text-[#94A3B8]">
+                          {service.category}
+                        </td>
+
+                        <td className="px-5 py-4 font-medium">
+                          {formatUsd(service.price)}
+                        </td>
+
+                        <td className="px-5 py-4">{service.bookings}</td>
+
+                        <td className="px-5 py-4">
+                          <StatusBadge status={service.status} />
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              onClick={() => openEditModal(service)}
+                              className="rounded-lg border border-[#293449] p-2 text-[#A5B4FC] transition hover:bg-indigo-500/10"
+                              aria-label="Edit service"
+                            >
+                              <Pencil size={17} />
+                            </button>
+
+                            <button
+                              onClick={() => handleDelete(service.id)}
+                              className="rounded-lg border border-[#293449] p-2 text-red-400 transition hover:bg-red-500/10"
+                              aria-label="Delete service"
+                            >
+                              <Trash2 size={17} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+
+                    {filteredServices.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-12 text-center">
+                          <Wrench
+                            size={35}
+                            className="mx-auto mb-3 text-[#64748B]"
+                          />
+                          <p className="font-medium">No services found</p>
+                          <p className="mt-1 text-sm text-[#94A3B8]">
+                            Try another search or add a new service.
+                          </p>
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>
@@ -383,14 +475,13 @@ export default function MyServicesPage() {
                 </label>
                 <input
                   required
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={formData.price}
+                  type="text"
+                  minLength={3}
+                  value={formData.name}
                   onChange={(e) =>
-                    setFormData({ ...formData, price: e.target.value })
+                    setFormData({ ...formData, name: e.target.value })
                   }
-                  placeholder="e.g. 25.00 USD"
+                  placeholder="Enter service name"
                   className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#6366F1]"
                 />
               </div>
@@ -444,7 +535,8 @@ export default function MyServicesPage() {
                 <input
                   required
                   type="number"
-                  min="1"
+                  min="0.01"
+                  step="0.01"
                   value={formData.price}
                   onChange={(e) =>
                     setFormData({ ...formData, price: e.target.value })
@@ -465,10 +557,15 @@ export default function MyServicesPage() {
 
                 <button
                   type="submit"
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
+                  disabled={submitting}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Check size={17} />
-                  {editingId !== null ? "Save Changes" : "Add Service"}
+                  {submitting
+                    ? "Saving..."
+                    : editingId !== null
+                      ? "Save Changes"
+                      : "Add Service"}
                 </button>
               </div>
             </form>

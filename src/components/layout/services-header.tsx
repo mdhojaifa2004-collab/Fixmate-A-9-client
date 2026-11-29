@@ -1,10 +1,31 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Wrench } from "@/components/ui/icons";
-import { ServiceArea } from '@/types/service';
-import { signIn } from '@/lib/auth-client';
+import { authClient, signOut } from "@/lib/auth-client";
 
 // Shared header for the services pages. It matches the navbar in the PDF.
 export function ServicesHeader() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user;
+
+  const dashboardHref =
+    user?.role === "technician"
+      ? "/dashboard/technician-dashboard"
+      : user?.role === "admin"
+        ? "/dashboard/admin-dashboard"
+        : "/dashboard/customer-dashboard";
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+    } finally {
+      router.refresh();
+    }
+  };
+
   return (
     <header className="border-b border-[#293449]">
       <div className="mx-auto flex min-h-[68px] max-w-[1200px] items-center gap-4 px-6 py-2.5 md:gap-8">
@@ -34,18 +55,43 @@ export function ServicesHeader() {
         </nav>
 
         <div className="ml-auto flex gap-2 sm:gap-3">
-          <Link
-            href="/sign-in"
-            className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/sign-up"
-            className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"
-          >
-            Sign Up
-          </Link>
+          {isPending ? (
+            <span
+              aria-hidden="true"
+              className="h-10 w-[156px] rounded-[10px] bg-[#293449]/60 sm:h-11"
+            />
+          ) : user ? (
+            <>
+              <Link
+                href={dashboardHref}
+                className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
+              >
+                Dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/sign-up"
+                className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"
+              >
+                Sign Up
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

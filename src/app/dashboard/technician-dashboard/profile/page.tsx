@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   UserRound,
   Mail,
@@ -13,43 +13,116 @@ import {
   Pencil,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
+
+type Profile = {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  experience: string;
+  skills: string;
+  bio: string;
+  photo: string;
+};
+
+const initialProfile: Profile = {
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+  experience: "",
+  skills: "",
+  bio: "",
+  photo: "",
+};
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function TechnicianProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [profile, setProfile] = useState({
-    name: "Rahim Ahmed",
-    email: "rahim@example.com",
-    phone: "01712345678",
-    address: "Narsingdi, Bangladesh",
-    experience: "3 Years",
-    skills: "AC Repair, Electrical Work, Home Appliance Repair",
-    bio: "Experienced technician providing reliable home appliance repair and maintenance services.",
-    photo: "",
-  });
+  const [profile, setProfile] = useState<Profile>(initialProfile);
+  const [originalProfile, setOriginalProfile] =
+    useState<Profile>(initialProfile);
+
+  // Load logged-in technician profile
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/profile`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Failed to load profile");
+        }
+
+        const data = result.user || result.profile;
+
+        if (!data) {
+          throw new Error("Profile data not found");
+        }
+
+        const loadedProfile: Profile = {
+          name: data.name || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          address: data.address || "",
+          experience: data.experience || "",
+          skills: data.skills || "",
+          bio: data.bio || "",
+          photo: data.photo || "",
+        };
+
+        setProfile(loadedProfile);
+        setOriginalProfile(loadedProfile);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to load profile"
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setProfile((prev) => ({ ...prev, [name]: value }));
+
+    setProfile((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
+  // Profile photo selection
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setMessage("Please select a valid image.");
+      toast.error("Please select a valid image.");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setMessage("Image size must be less than 5MB.");
+      toast.error("Image size must be less than 5MB.");
       return;
     }
 
@@ -60,27 +133,91 @@ export default function TechnicianProfilePage() {
         ...prev,
         photo: reader.result as string,
       }));
+
+      toast.success("Photo selected successfully.");
+    };
+
+    reader.onerror = () => {
+      toast.error("Failed to read image.");
     };
 
     reader.readAsDataURL(file);
   };
 
-  const handleSave = () => {
+  // Save profile to backend
+  const handleSave = async () => {
     if (!profile.name.trim() || !profile.phone.trim()) {
-      setMessage("Name and phone number are required.");
+      toast.error("Name and phone number are required.");
       return;
     }
 
-    setIsEditing(false);
-    setMessage("Profile updated successfully!");
+    setIsSaving(true);
 
-    setTimeout(() => setMessage(""), 3000);
+    try {
+      const response = await fetch(`${API_URL}/api/profile`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: profile.name,
+          phone: profile.phone,
+          address: profile.address,
+          experience: profile.experience,
+          skills: profile.skills,
+          bio: profile.bio,
+          photo: profile.photo,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Profile update failed.");
+      }
+
+      const updatedData = result.user || result.profile || profile;
+
+      const updatedProfile: Profile = {
+        ...profile,
+        ...updatedData,
+      };
+
+      setProfile(updatedProfile);
+      setOriginalProfile(updatedProfile);
+      setIsEditing(false);
+
+      toast.success("Profile updated successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Profile update failed."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Cancel editing
+  const handleCancel = () => {
+    setProfile(originalProfile);
+    setIsEditing(false);
   };
 
   const inputClass =
     "mt-2 w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-[#F8FAFC] outline-none transition focus:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-60";
 
   const labelClass = "text-sm font-medium text-[#CBD5E1]";
+
+  if (isLoading) {
+    return (
+      <div className="py-20 text-center text-[#94A3B8]">
+        Loading profile...
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-7">
@@ -106,8 +243,9 @@ export default function TechnicianProfilePage() {
         ) : (
           <div className="flex gap-2">
             <button
-              onClick={() => setIsEditing(false)}
-              className="flex items-center gap-2 rounded-xl border border-[#293449] px-4 py-3 text-sm text-[#CBD5E1] hover:bg-[#1B263A]"
+              onClick={handleCancel}
+              disabled={isSaving}
+              className="flex items-center gap-2 rounded-xl border border-[#293449] px-4 py-3 text-sm text-[#CBD5E1] hover:bg-[#1B263A] disabled:opacity-50"
             >
               <X size={17} />
               Cancel
@@ -115,20 +253,15 @@ export default function TechnicianProfilePage() {
 
             <button
               onClick={handleSave}
-              className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-[#5558E8]"
+              disabled={isSaving}
+              className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save size={17} />
-              Save Changes
+              {isSaving ? "Saving..." : "Save Changes"}
             </button>
           </div>
         )}
       </div>
-
-      {message && (
-        <div className="rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-3 text-sm text-[#22C55E]">
-          {message}
-        </div>
-      )}
 
       {/* Profile Card */}
       <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-6">
@@ -142,7 +275,7 @@ export default function TechnicianProfilePage() {
               />
             ) : (
               <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-[#6366F1]/20 text-3xl font-bold text-[#A5B4FC]">
-                {profile.name.charAt(0).toUpperCase()}
+                {profile.name.charAt(0).toUpperCase() || "T"}
               </div>
             )}
 
@@ -200,7 +333,7 @@ export default function TechnicianProfilePage() {
               name="name"
               value={profile.name}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               className={inputClass}
             />
           </div>
@@ -229,7 +362,7 @@ export default function TechnicianProfilePage() {
               name="phone"
               value={profile.phone}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               className={inputClass}
             />
           </div>
@@ -243,7 +376,7 @@ export default function TechnicianProfilePage() {
               name="address"
               value={profile.address}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               className={inputClass}
             />
           </div>
@@ -271,7 +404,7 @@ export default function TechnicianProfilePage() {
               name="experience"
               value={profile.experience}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               className={inputClass}
             />
           </div>
@@ -282,7 +415,7 @@ export default function TechnicianProfilePage() {
               name="skills"
               value={profile.skills}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               className={inputClass}
               placeholder="Example: AC Repair, Electrical Work"
             />
@@ -294,7 +427,7 @@ export default function TechnicianProfilePage() {
               name="bio"
               value={profile.bio}
               onChange={handleChange}
-              disabled={!isEditing}
+              disabled={!isEditing || isSaving}
               rows={5}
               className={`${inputClass} resize-none`}
               placeholder="Write something about your professional experience..."
@@ -308,10 +441,11 @@ export default function TechnicianProfilePage() {
         <div className="flex justify-end">
           <button
             onClick={handleSave}
-            className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
+            disabled={isSaving}
+            className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save size={17} />
-            Save Profile
+            {isSaving ? "Saving..." : "Save Profile"}
           </button>
         </div>
       )}

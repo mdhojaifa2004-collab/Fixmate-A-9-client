@@ -5,14 +5,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Input from "@/components/ui/Input";
-import { signIn } from "@/lib/auth-client";
+import { authClient, signIn } from "@/lib/auth-client";
 
 type Errors = {
   email?: string;
   password?: string;
 };
 
-export default function SignInForm() {
+type SignInFormProps = {
+  callbackURL?: string;
+};
+
+export default function SignInForm({ callbackURL }: SignInFormProps) {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -55,7 +59,28 @@ export default function SignInForm() {
         return;
       }
 
-      router.push("/dashboard/customer-dashboard");
+      // Redirect by the role verified by Better Auth, never hardcoded.
+      const { data: session } = await authClient.getSession();
+      const role = session?.user?.role;
+
+      // Only same-site paths are accepted to prevent an open redirect.
+      const safeCallback =
+        callbackURL &&
+        callbackURL.startsWith("/") &&
+        !callbackURL.startsWith("//")
+          ? callbackURL
+          : null;
+
+      if (role === "customer" && safeCallback) {
+        router.push(safeCallback);
+      } else if (role === "technician") {
+        router.push("/dashboard/technician-dashboard");
+      } else if (role === "admin") {
+        router.push("/dashboard/admin-dashboard");
+      } else {
+        router.push("/dashboard/customer-dashboard");
+      }
+
       router.refresh();
     } catch {
       setFormError("Could not reach the server. Please try again.");

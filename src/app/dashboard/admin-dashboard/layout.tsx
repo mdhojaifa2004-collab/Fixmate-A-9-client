@@ -1,6 +1,7 @@
 
 "use client";
 
+import { authClient } from "@/lib/auth-client";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -68,6 +69,15 @@ export default function AdminDashboardLayout({
 
   const currentPage =
     navigation.find((item) => item.href === pathname)?.name || "Admin Dashboard";
+
+const handleLogout = async () => {
+  try {
+    await authClient.signOut();
+    window.location.href = "/sign-in";
+  } catch (error) {
+    console.error("Logout failed:", error);
+  }
+};
 
   return (
     <div className="min-h-screen bg-[#090e1a] text-[#F8FAFC]">
@@ -164,12 +174,12 @@ export default function AdminDashboardLayout({
           </div>
 
           <button
-            onClick={() => alert("Logout functionality will be connected later.")}
-            className="mt-4 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
-          >
-            <LogOut size={19} />
-            Logout
-          </button>
+  onClick={handleLogout}
+  className="mt-4 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+>
+  <LogOut size={19} />
+  Logout
+</button>
         </div>
       </aside>
 

@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Menu, X } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
+import { authClient, signOut } from "@/lib/auth-client";
 
 const navLinks = [
   { label: "Services", href: "#services" },
@@ -14,6 +17,24 @@ const navLinks = [
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user;
+
+  const dashboardHref =
+    user?.role === "technician"
+      ? "/dashboard/technician-dashboard"
+      : user?.role === "admin"
+        ? "/dashboard/admin-dashboard"
+        : "/dashboard/customer-dashboard";
+
+  async function handleLogout() {
+    try {
+      await signOut();
+    } finally {
+      router.refresh();
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -49,12 +70,35 @@ export function SiteHeader() {
         </div>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          <a
-            href="/sign-in"
-            className="inline-flex h-9 items-center rounded-lg px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-white/[0.04] hover:text-ink"
-          >
-            Sign in
-          </a>
+          {isPending ? (
+            <span
+              aria-hidden="true"
+              className="h-9 w-[156px] rounded-lg bg-white/[0.04]"
+            />
+          ) : user ? (
+            <>
+              <Link
+                href={dashboardHref}
+                className="inline-flex h-9 items-center rounded-lg px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-white/[0.04] hover:text-ink"
+              >
+                Dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex h-9 items-center rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-ink transition hover:brightness-110"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/sign-in"
+              className="inline-flex h-9 items-center rounded-lg px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-white/[0.04] hover:text-ink"
+            >
+              Sign in
+            </Link>
+          )}
           <Button href="#final-cta" size="sm">
             Start free
             <ArrowRight className="size-3.5" />
@@ -98,13 +142,40 @@ export function SiteHeader() {
                 Book a repair
                 <ArrowRight className="size-4" />
               </Button>
-              <Button
-                href="/sign-in"
-                variant="secondary"
-                onClick={() => setOpen(false)}
-              >
-                Sign in
-              </Button>
+              {isPending ? (
+                <span
+                  aria-hidden="true"
+                  className="h-11 rounded-[10px] bg-white/[0.04]"
+                />
+              ) : user ? (
+                <>
+                  <Button
+                    href={dashboardHref}
+                    variant="secondary"
+                    onClick={() => setOpen(false)}
+                  >
+                    Dashboard
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      void handleLogout();
+                    }}
+                    className="inline-flex h-11 items-center justify-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-ink transition hover:brightness-110"
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <Button
+                  href="/sign-in"
+                  variant="secondary"
+                  onClick={() => setOpen(false)}
+                >
+                  Sign in
+                </Button>
+              )}
             </div>
           </nav>
         </div>
