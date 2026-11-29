@@ -1,28 +1,55 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CreditCard, Loader2, ShieldCheck } from "lucide-react";
 
 const PRESET_AMOUNTS = [10, 25, 50, 100, 200, 500];
+const DEFAULT_AMOUNT = "50";
+const MIN_AMOUNT = 1;
+const MAX_AMOUNT = 10000;
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const CANCELED_MESSAGE =
+  "Order canceled -- continue to shop around and check out when you're ready.";
 
 export default function CheckoutCard() {
-  const [amount, setAmount] = useState("50");
+  const searchParams = useSearchParams();
+  const canceled = Boolean(searchParams.get("canceled"));
+
+  const [amount, setAmount] = useState(DEFAULT_AMOUNT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!canceled) {
+      return;
+    }
+
+    console.log(CANCELED_MESSAGE);
+  }, [canceled]);
+
   const selectedAmount = Number(amount);
+
+  const isAmountValid =
+    Number.isFinite(selectedAmount) &&
+    selectedAmount >= MIN_AMOUNT &&
+    selectedAmount <= MAX_AMOUNT;
 
   const handlePayment = async () => {
     setError("");
 
-    if (!Number.isFinite(selectedAmount) || selectedAmount < 1) {
-      setError("Please enter a valid amount (minimum $1).");
+    if (!Number.isFinite(selectedAmount) || selectedAmount < MIN_AMOUNT) {
+      setError(`Please enter a valid amount (minimum $${MIN_AMOUNT}).`);
       return;
     }
 
-    if (selectedAmount > 10000) {
-      setError("Maximum payment amount is $10,000.");
+    if (selectedAmount > MAX_AMOUNT) {
+      setError(
+        `Maximum payment amount is $${MAX_AMOUNT.toLocaleString("en-US")}.`
+      );
       return;
     }
 
@@ -30,7 +57,7 @@ export default function CheckoutCard() {
       setLoading(true);
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/payments/create-custom-checkout-session`,
+        `${API_URL}/api/payments/create-custom-checkout-session`,
         {
           method: "POST",
           headers: {
@@ -57,7 +84,6 @@ export default function CheckoutCard() {
           ? err.message
           : "Something went wrong. Please try again."
       );
-    } finally {
       setLoading(false);
     }
   };
@@ -73,11 +99,15 @@ export default function CheckoutCard() {
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
             Checkout
           </h2>
-          <p className="text-sm text-gray-500">
-            Select your payment amount
-          </p>
+          <p className="text-sm text-gray-500">Select your payment amount</p>
         </div>
       </div>
+
+      {canceled && (
+        <p className="mb-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+          {CANCELED_MESSAGE}
+        </p>
+      )}
 
       <div className="mb-5">
         <p className="mb-3 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -90,11 +120,10 @@ export default function CheckoutCard() {
               key={value}
               type="button"
               onClick={() => setAmount(String(value))}
-              className={`rounded-xl border px-4 py-3 font-semibold transition ${
-                amount === String(value)
+              className={`rounded-xl border px-4 py-3 font-semibold transition ${amount === String(value)
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-gray-200 text-gray-700 hover:border-blue-500 dark:border-gray-700 dark:text-gray-200"
-              }`}
+                }`}
             >
               ${value}
             </button>
@@ -116,8 +145,8 @@ export default function CheckoutCard() {
           <input
             id="custom-amount"
             type="number"
-            min="1"
-            max="10000"
+            min={MIN_AMOUNT}
+            max={MAX_AMOUNT}
             step="0.01"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -131,7 +160,10 @@ export default function CheckoutCard() {
       <div className="mb-5 rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
         <p className="text-sm text-gray-500">Total Amount</p>
         <p className="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
-          ${Number.isFinite(selectedAmount) ? selectedAmount.toFixed(2) : "0.00"}
+          $
+          {Number.isFinite(selectedAmount)
+            ? selectedAmount.toFixed(2)
+            : "0.00"}
         </p>
       </div>
 
@@ -141,24 +173,17 @@ export default function CheckoutCard() {
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={handlePayment}
-        disabled={loading || !Number.isFinite(selectedAmount) || selectedAmount < 1}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading ? (
-          <>
-            <Loader2 className="animate-spin" size={20} />
-            Redirecting...
-          </>
-        ) : (
-          <>
+      <form action="/api/checkout_sessions" method="POST">
+        <section>
+          <button
+            type="submit"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+          >
             <CreditCard size={20} />
-            Pay with Stripe
-          </>
-        )}
-      </button>
+            Checkout with Stripe
+          </button>
+        </section>
+      </form>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-500">
         <ShieldCheck size={16} />

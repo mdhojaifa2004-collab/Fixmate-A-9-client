@@ -1,8 +1,25 @@
+
 import { HomeMain } from "@/components/home/main";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 
-export default function HomePage() {
+type HomePageProps = {
+  searchParams: Promise<{
+    canceled?: string;
+  }>;
+};
+
+export default async function HomePage({
+  searchParams,
+}: HomePageProps) {
+  const { canceled } = await searchParams;
+
+  if (canceled) {
+    console.log(
+      "Order canceled -- continue to shop around and check out when you're ready."
+    );
+  }
+
   return (
     <>
       <a
@@ -16,6 +33,13 @@ export default function HomePage() {
       <SiteHeader />
 
       <main id="top" className="flex-1">
+        {/* Stripe Payment Cancel Message */}
+        {canceled && (
+          <div className="mx-auto mt-6 max-w-4xl rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-center text-sm text-amber-600">
+            Your payment was canceled. You can continue browsing services.
+          </div>
+        )}
+
         {/* Main — every homepage section */}
         <HomeMain />
       </main>
