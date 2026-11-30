@@ -2,6 +2,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useProfilePhoto } from "@/components/dashboard/shared/profile-photo-context";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -32,10 +33,15 @@ export default function CustomerProfilePage() {
     useState<ProfileData>(initialProfile);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
+
+  // Shared profile photo system: the same state and upload call that powers
+  // the dashboard navbar avatar.
+  const {
+    photo,
+    isUploadingPhoto: isUploading,
+    uploadPhoto,
+  } = useProfilePhoto();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -52,61 +58,26 @@ export default function CustomerProfilePage() {
     }));
   };
 
-  // Upload profile image through the backend.
-  // The backend uploads the image to ImgBB and saves its URL.
+  // Upload the profile image through the shared upload system.
   const handlePhotoChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
 
+    // Allow selecting the same image again.
+    e.target.value = "";
+
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setMessage("Please select a valid image.");
-      e.target.value = "";
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setMessage("Image size must be less than 5MB.");
-      e.target.value = "";
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("image", file);
-
-    setIsUploading(true);
     setMessage("");
 
-    try {
-      const response = await fetch(`${API_URL}/api/profile/photo`, {
-        method: "POST",
-        credentials: "include",
-        body: formData,
-      });
+    const result = await uploadPhoto(file);
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success || !result.photo) {
-        throw new Error(result.message || "Image upload failed.");
-      }
-
-      // Use the image URL returned by the backend.
-      setPhoto(result.photo);
-      setMessage("Profile photo uploaded successfully!");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Image upload failed. Please try again."
-      );
-    } finally {
-      setIsUploading(false);
-
-      // Allow selecting the same image again.
-      e.target.value = "";
-    }
+    setMessage(
+      result.ok
+        ? "Profile photo uploaded successfully!"
+        : result.error
+    );
   };
 
   const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
@@ -119,14 +90,12 @@ export default function CustomerProfilePage() {
 
     // Profile information is currently saved in component state only.
     setSavedProfile(profile);
-    setSavedPhoto(photo);
     setIsEditing(false);
     setMessage("Profile updated successfully!");
   };
 
   const handleCancel = () => {
     setProfile(savedProfile);
-    setPhoto(savedPhoto);
     setIsEditing(false);
     setMessage("");
   };

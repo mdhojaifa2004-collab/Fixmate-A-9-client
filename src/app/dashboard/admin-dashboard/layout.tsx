@@ -2,6 +2,7 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
+import { ProfilePhotoMenu } from "@/components/dashboard/shared/profile-photo-menu";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -212,14 +213,7 @@ const handleLogout = async () => {
             </button>
 
             <div className="flex items-center gap-3 border-l border-[#293449] pl-4">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold">Admin</p>
-                <p className="text-xs text-slate-500">Administrator</p>
-              </div>
-
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-600 font-bold text-white">
-                A
-              </div>
+              <ProfilePhotoMenu />
             </div>
           </div>
         </header>

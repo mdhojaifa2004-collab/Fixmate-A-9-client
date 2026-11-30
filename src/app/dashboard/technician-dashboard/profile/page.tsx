@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useProfilePhoto } from "@/components/dashboard/shared/profile-photo-context";
 import {
   UserRound,
   Mail,
@@ -46,7 +47,13 @@ export default function TechnicianProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  // Shared profile photo system: the same state and upload call that powers
+  // the dashboard navbar avatar.
+  const {
+    photo,
+    isUploadingPhoto: isUploading,
+    uploadPhoto,
+  } = useProfilePhoto();
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [originalProfile, setOriginalProfile] =
@@ -112,60 +119,23 @@ export default function TechnicianProfilePage() {
     }));
   };
 
-  // Upload profile photo through backend to ImgBB
+  // Upload the profile photo through the shared upload system.
   const handlePhotoChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
 
+    // Allow selecting the same file again.
+    e.target.value = "";
+
     if (!file) return;
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Please select a JPG, PNG or WEBP image.");
-      e.target.value = "";
-      return;
-    }
+    const result = await uploadPhoto(file);
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image size must be less than 5MB.");
-      e.target.value = "";
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("image", file);
-
-    setIsUploading(true);
-
-    try {
-      const response = await fetch(`${API_URL}/api/profile/photo`, {
-        method: "POST",
-        credentials: "include",
-        body: formData,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success || !result.photo) {
-        throw new Error(result.message || "Photo upload failed.");
-      }
-
-      // Store the ImgBB URL returned by backend
-      setProfile((prev) => ({
-        ...prev,
-        photo: result.photo,
-      }));
-
+    if (result.ok) {
       toast.success("Profile photo uploaded successfully!");
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to upload profile photo."
-      );
-    } finally {
-      setIsUploading(false);
-      e.target.value = "";
+    } else {
+      toast.error(result.error);
     }
   };
 
@@ -197,7 +167,6 @@ export default function TechnicianProfilePage() {
           experience: profile.experience,
           skills: profile.skills,
           bio: profile.bio,
-          photo: profile.photo,
         }),
       });
 
@@ -304,9 +273,9 @@ export default function TechnicianProfilePage() {
       <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-6">
         <div className="flex flex-col items-center gap-5 sm:flex-row">
           <div className="relative">
-            {profile.photo ? (
+            {photo ? (
               <img
-                src={profile.photo}
+                src={photo}
                 alt="Technician profile"
                 className="h-24 w-24 rounded-2xl border border-[#293449] object-cover"
               />

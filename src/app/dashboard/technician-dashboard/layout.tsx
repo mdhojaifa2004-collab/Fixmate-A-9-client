@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
+import { ProfilePhotoMenu } from "@/components/dashboard/shared/profile-photo-menu";
 import {
   Menu,
   X,
@@ -221,16 +222,7 @@ export default function TechnicianDashboardLayout({
             </div>
 
             <div className="flex items-center gap-3 border-l border-[#293449] pl-3 sm:pl-5">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium text-white">
-                  Technician
-                </p>
-                <p className="text-xs text-[#94A3B8]">Service Provider</p>
-              </div>
-
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#6366F1] font-semibold text-white">
-                T
-              </div>
+              <ProfilePhotoMenu />
             </div>
           </div>
         </header>

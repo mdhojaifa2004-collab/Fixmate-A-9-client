@@ -14,6 +14,7 @@ import {
   Lock,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useProfilePhoto } from "@/components/dashboard/shared/profile-photo-context";
 
 type AdminProfile = {
   name: string;
@@ -47,7 +48,14 @@ export default function AdminProfilePage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+
+  // Shared profile photo system: the same state and upload call that powers
+  // the dashboard navbar avatar, so the two never drift apart.
+  const {
+    photo,
+    isUploadingPhoto: isUploading,
+    uploadPhoto,
+  } = useProfilePhoto();
 
   // Load logged-in admin profile
   useEffect(() => {
@@ -108,59 +116,23 @@ export default function AdminProfilePage() {
     }));
   };
 
-  // Upload admin profile photo through backend to ImgBB
+  // Upload the admin profile photo through the shared upload system.
   const handleImageChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
 
+    // Allow selecting the same file again.
+    e.target.value = "";
+
     if (!file) return;
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Please select a JPG, PNG or WEBP image.");
-      e.target.value = "";
-      return;
-    }
+    const result = await uploadPhoto(file);
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image size must be less than 5MB.");
-      e.target.value = "";
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("image", file);
-
-    setIsUploading(true);
-
-    try {
-      const response = await fetch(`${API_URL}/api/profile/photo`, {
-        method: "POST",
-        credentials: "include",
-        body: formData,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success || !result.photo) {
-        throw new Error(result.message || "Photo upload failed.");
-      }
-
-      setProfile((prev) => ({
-        ...prev,
-        photo: result.photo,
-      }));
-
+    if (result.ok) {
       toast.success("Profile photo uploaded successfully!");
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to upload profile photo."
-      );
-    } finally {
-      setIsUploading(false);
-      e.target.value = "";
+    } else {
+      toast.error(result.error);
     }
   };
 
@@ -192,7 +164,6 @@ export default function AdminProfilePage() {
           phone: profile.phone,
           address: profile.address,
           bio: profile.bio,
-          photo: profile.photo,
         }),
       });
 
@@ -247,9 +218,9 @@ export default function AdminProfilePage() {
         <div className="flex flex-col items-center gap-5 sm:flex-row">
           <div className="relative">
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[#293449] bg-indigo-500/10 text-3xl font-bold text-indigo-400">
-              {profile.photo ? (
+              {photo ? (
                 <img
-                  src={profile.photo}
+                  src={photo}
                   alt="Admin profile"
                   className="h-full w-full object-cover"
                 />

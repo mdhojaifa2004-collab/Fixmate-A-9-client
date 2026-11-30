@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
 import CustomerSidebar from "@/components/dashboard/customer/customer-sidebar";
+import { ProfilePhotoMenu } from "@/components/dashboard/shared/profile-photo-menu";
 import { Menu, Bell } from "lucide-react";
 
 const pageTitles: Record<string, string> = {
@@ -79,14 +80,7 @@ export default function CustomerDashboardLayout({
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium">Sami Hasan</p>
-                <p className="text-xs text-[#94A3B8]">Customer</p>
-              </div>
-
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#6366F1] font-semibold text-white">
-                SH
-              </div>
+              <ProfilePhotoMenu />
             </div>
           </div>
         </header>
