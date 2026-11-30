@@ -12,7 +12,7 @@ function isNotFoundError(error: unknown) {
     typeof error === "object" &&
     error !== null &&
     "status" in error &&
-    error.status === 404
+    (error.status === 404 || error.status === 400)
   );
 }
 

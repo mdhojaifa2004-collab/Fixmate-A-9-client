@@ -3,6 +3,9 @@
 
 import { useRef, useState } from "react";
 
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
 type ProfileData = {
   name: string;
   email: string;
@@ -14,8 +17,8 @@ type ProfileData = {
 };
 
 const initialProfile: ProfileData = {
-  name: "Sami Hasan",
-  email: "sami@example.com",
+  name: "",
+  email: "",
   phone: "",
   address: "",
   gender: "",
@@ -32,6 +35,8 @@ export default function CustomerProfilePage() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (
@@ -47,7 +52,9 @@ export default function CustomerProfilePage() {
     }));
   };
 
-  const handlePhotoChange = (
+  // Upload profile image through the backend.
+  // The backend uploads the image to ImgBB and saves its URL.
+  const handlePhotoChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
@@ -56,22 +63,50 @@ export default function CustomerProfilePage() {
 
     if (!file.type.startsWith("image/")) {
       setMessage("Please select a valid image.");
+      e.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setMessage("Image size must be less than 5MB.");
+      e.target.value = "";
       return;
     }
 
-    const reader = new FileReader();
+    const formData = new FormData();
+    formData.append("image", file);
 
-    reader.onloadend = () => {
-      setPhoto(reader.result as string);
-      setMessage("");
-    };
+    setIsUploading(true);
+    setMessage("");
 
-    reader.readAsDataURL(file);
+    try {
+      const response = await fetch(`${API_URL}/api/profile/photo`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.photo) {
+        throw new Error(result.message || "Image upload failed.");
+      }
+
+      // Use the image URL returned by the backend.
+      setPhoto(result.photo);
+      setMessage("Profile photo uploaded successfully!");
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Image upload failed. Please try again."
+      );
+    } finally {
+      setIsUploading(false);
+
+      // Allow selecting the same image again.
+      e.target.value = "";
+    }
   };
 
   const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
@@ -82,6 +117,7 @@ export default function CustomerProfilePage() {
       return;
     }
 
+    // Profile information is currently saved in component state only.
     setSavedProfile(profile);
     setSavedPhoto(photo);
     setIsEditing(false);
@@ -204,26 +240,31 @@ export default function CustomerProfilePage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
                     aria-label="Change profile photo"
-                    className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#151D2E] bg-[#6366F1] text-white transition hover:bg-[#5558E8]"
+                    className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#151D2E] bg-[#6366F1] text-white transition hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <svg
-                      width="17"
-                      height="17"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                    </svg>
+                    {isUploading ? (
+                      <span className="text-xs">...</span>
+                    ) : (
+                      <svg
+                        width="17"
+                        height="17"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                      </svg>
+                    )}
                   </button>
 
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={handlePhotoChange}
                     className="hidden"
                   />
@@ -246,7 +287,9 @@ export default function CustomerProfilePage() {
 
               {isEditing && (
                 <p className="mt-3 text-xs text-[#64748B]">
-                  JPG, PNG or WEBP. Maximum size 5MB.
+                  {isUploading
+                    ? "Uploading your photo..."
+                    : "JPG, PNG or WEBP. Maximum size 5MB."}
                 </p>
               )}
             </div>
@@ -419,14 +462,16 @@ export default function CustomerProfilePage() {
             <button
               type="button"
               onClick={handleCancel}
-              className="rounded-xl border border-[#293449] px-6 py-3 text-sm font-semibold text-[#CBD5E1] transition hover:bg-[#151D2E]"
+              disabled={isUploading}
+              className="rounded-xl border border-[#293449] px-6 py-3 text-sm font-semibold text-[#CBD5E1] transition hover:bg-[#151D2E] disabled:opacity-50"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              className="rounded-xl bg-[#6366F1] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
+              disabled={isUploading}
+              className="rounded-xl bg-[#6366F1] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Save Changes
             </button>

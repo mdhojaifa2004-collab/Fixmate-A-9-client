@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   ClipboardList,
@@ -12,11 +12,13 @@ import {
   X,
   SlidersHorizontal,
 } from "lucide-react";
+import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
 
 type RequestStatus = "Pending" | "Accepted" | "Declined";
 
 type ServiceRequest = {
   id: string;
+  remoteId: string;
   customer: string;
   service: string;
   location: string;
@@ -26,48 +28,73 @@ type ServiceRequest = {
   status: RequestStatus;
 };
 
-const initialRequests: ServiceRequest[] = [
-  {
-    id: "REQ-1024",
-    customer: "Rahim Ahmed",
-    service: "AC Servicing",
-    location: "Narsingdi",
-    date: "Nov 25, 2026",
-    price: 1500,
-    time: "2 hours ago",
-    status: "Pending",
-  },
-  {
-    id: "REQ-1025",
-    customer: "Karim Hasan",
-    service: "Refrigerator Repair",
-    location: "Dhaka",
-    date: "Nov 26, 2026",
-    price: 2000,
-    time: "4 hours ago",
-    status: "Pending",
-  },
-  {
-    id: "REQ-1026",
-    customer: "Sakib Khan",
-    service: "Washing Machine Repair",
-    location: "Narsingdi",
-    date: "Nov 27, 2026",
-    price: 1200,
-    time: "Yesterday",
-    status: "Pending",
-  },
-  {
-    id: "REQ-1027",
-    customer: "Mahmud Hasan",
-    service: "Laptop Repair",
-    location: "Dhaka",
-    date: "Nov 28, 2026",
-    price: 1800,
-    time: "Yesterday",
-    status: "Pending",
-  },
-];
+type ApiBooking = {
+  _id: string;
+  serviceTitle?: string;
+  customerName?: string;
+  address?: string;
+  preferredDate?: string;
+  day?: string;
+  finalAmount?: number;
+  basePrice?: number;
+  price?: number;
+  status?: string;
+  createdAt?: string;
+};
+
+function formatBookingDate(value?: string): string {
+  if (!value) return "Date not set";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatRelativeTime(value?: string): string {
+  if (!value) return "Recently";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hours ago`;
+
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "Yesterday" : `${days} days ago`;
+}
+
+function toServiceRequest(booking: ApiBooking): ServiceRequest {
+  const status = (booking.status || "").toLowerCase().replace(/-/g, "_");
+
+  return {
+    id: `REQ-${booking._id.slice(-6).toUpperCase()}`,
+    remoteId: booking._id,
+    customer: booking.customerName || "Customer",
+    service: booking.serviceTitle || "Repair service",
+    location: booking.address || "Address not provided",
+    date: formatBookingDate(booking.preferredDate || booking.day),
+    price: Number(booking.finalAmount ?? booking.basePrice ?? booking.price ?? 0),
+    time: formatRelativeTime(booking.createdAt),
+    status:
+      status === "rejected" || status === "cancelled"
+        ? "Declined"
+        : status === "requested"
+          ? "Pending"
+          : "Accepted",
+  };
+}
 
 function StatusBadge({ status }: { status: RequestStatus }) {
   const styles: Record<RequestStatus, string> = {
@@ -84,14 +111,58 @@ function StatusBadge({ status }: { status: RequestStatus }) {
 }
 
 export default function TechnicianRequestsPage() {
-  const [requests, setRequests] = useState(initialRequests);
+  const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionId, setActionId] = useState<string | null>(null);
 
-  const handleStatusChange = (
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRequests = async () => {
+      try {
+        const data = await apiGet<{ success: boolean; items?: ApiBooking[] }>(
+          "/api/bookings/technician"
+        );
+
+        if (cancelled) return;
+
+        const visible = (data.items || []).filter((booking) => {
+          const status = (booking.status || "").toLowerCase().replace(/-/g, "_");
+          return ["requested", "accepted", "rejected"].includes(status);
+        });
+
+        setRequests(visible.map(toServiceRequest));
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(
+          getApiErrorMessage(err, "Could not load your service requests.")
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadRequests();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleStatusChange = async (
     id: string,
     status: RequestStatus
   ) => {
+    if (actionId) return;
+
+    const request = requests.find((item) => item.id === id);
+
+    if (!request?.remoteId) return;
+
     if (status === "Declined") {
       const confirmed = window.confirm(
         "Are you sure you want to decline this request?"
@@ -100,11 +171,27 @@ export default function TechnicianRequestsPage() {
       if (!confirmed) return;
     }
 
-    setRequests((previous) =>
-      previous.map((request) =>
-        request.id === id ? { ...request, status } : request
-      )
-    );
+    try {
+      setActionId(id);
+      setError("");
+
+      await apiPatch(
+        `/api/bookings/${encodeURIComponent(request.remoteId)}/status`,
+        { status: status === "Accepted" ? "accepted" : "rejected" }
+      );
+
+      setRequests((previous) =>
+        previous.map((item) =>
+          item.id === id ? { ...item, status } : item
+        )
+      );
+    } catch (err) {
+      setError(
+        getApiErrorMessage(err, "Could not update this request.")
+      );
+    } finally {
+      setActionId(null);
+    }
   };
 
   const filteredRequests = requests.filter((request) => {
@@ -147,6 +234,15 @@ export default function TechnicianRequestsPage() {
           Review customer repair requests and manage your service bookings.
         </p>
       </section>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -225,7 +321,11 @@ export default function TechnicianRequestsPage() {
         </div>
 
         <div className="space-y-4">
-          {filteredRequests.length === 0 ? (
+          {loading ? (
+            <div className="rounded-2xl border border-[#293449] bg-[#151D2E] px-5 py-12 text-center text-sm text-[#94A3B8]">
+              Loading your service requests...
+            </div>
+          ) : filteredRequests.length === 0 ? (
             <div className="rounded-2xl border border-[#293449] bg-[#151D2E] px-5 py-12 text-center">
               <ClipboardList
                 size={38}
@@ -293,7 +393,8 @@ export default function TechnicianRequestsPage() {
                           onClick={() =>
                             handleStatusChange(request.id, "Declined")
                           }
-                          className="flex items-center gap-2 rounded-lg border border-red-500/30 px-3 py-2.5 text-sm text-red-400 transition hover:bg-red-500/10"
+                          disabled={actionId !== null}
+                          className="flex items-center gap-2 rounded-lg border border-red-500/30 px-3 py-2.5 text-sm text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <X size={16} />
                           Decline
@@ -303,10 +404,11 @@ export default function TechnicianRequestsPage() {
                           onClick={() =>
                             handleStatusChange(request.id, "Accepted")
                           }
-                          className="flex items-center gap-2 rounded-lg bg-[#6366F1] px-3 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500"
+                          disabled={actionId !== null}
+                          className="flex items-center gap-2 rounded-lg bg-[#6366F1] px-3 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Check size={16} />
-                          Accept
+                          {actionId === request.id ? "Updating..." : "Accept"}
                         </button>
                       </div>
                     ) : (

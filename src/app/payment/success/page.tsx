@@ -7,10 +7,68 @@ import { CheckCircle2, Car, Home, MapPin, Sparkles } from "lucide-react";
 // Gari koto somoy e destination e pouchabe (millisecond)
 const DRIVE_DURATION = 1500;
 
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type VerificationState = "idle" | "verifying" | "verified" | "error";
+
 export default function PaymentSuccessPage() {
   // 0 = start, 1 = destination
   const [progress, setProgress] = useState(0);
   const arrived = progress >= 1;
+
+  const [verification, setVerification] =
+    useState<VerificationState>("idle");
+  const [verificationError, setVerificationError] = useState("");
+
+  // Verify the Stripe session and save the payment only after Stripe confirms it.
+  useEffect(() => {
+    const sessionId = new URLSearchParams(window.location.search).get(
+      "session_id"
+    );
+
+    if (!sessionId) return;
+
+    let cancelled = false;
+
+    const verifyPayment = async () => {
+      setVerification("verifying");
+
+      try {
+        const response = await fetch(`${API_URL}/api/payments/verify`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ sessionId }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Payment verification failed.");
+        }
+
+        if (!cancelled) setVerification("verified");
+      } catch (error) {
+        if (cancelled) return;
+
+        setVerification("error");
+        setVerificationError(
+          error instanceof Error
+            ? error.message
+            : "Payment verification failed."
+        );
+      }
+    };
+
+    verifyPayment();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let frameId = 0;
@@ -61,6 +119,33 @@ export default function PaymentSuccessPage() {
             Congratulations! Your payment has been completed successfully.
             Thank you for choosing FixMate.
           </p>
+
+          {verification === "verifying" && (
+            <p
+              role="status"
+              className="mx-auto mt-4 max-w-md rounded-xl border border-indigo-400/20 bg-indigo-400/10 px-4 py-3 text-sm text-indigo-300"
+            >
+              Verifying your payment...
+            </p>
+          )}
+
+          {verification === "verified" && (
+            <p
+              role="status"
+              className="mx-auto mt-4 max-w-md rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-300"
+            >
+              Payment verified and saved to your history.
+            </p>
+          )}
+
+          {verification === "error" && (
+            <p
+              role="alert"
+              className="mx-auto mt-4 max-w-md rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-300"
+            >
+              {verificationError}
+            </p>
+          )}
 
           {/* Car Journey */}
           <div className="mt-12 rounded-2xl border border-white/10 bg-[#0b1220] p-5 sm:p-7">

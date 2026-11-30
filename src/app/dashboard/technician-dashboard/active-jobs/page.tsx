@@ -1,10 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
-  BriefcaseBusiness,
   MapPin,
   CalendarDays,
   Clock,
@@ -12,11 +11,13 @@ import {
   Wrench,
   ClipboardList,
 } from "lucide-react";
+import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
 
 type JobStatus = "On the way" | "In repair" | "Completed";
 
 type Job = {
   id: string;
+  remoteId: string;
   customer: string;
   service: string;
   location: string;
@@ -26,38 +27,53 @@ type Job = {
   progress: number;
 };
 
-const initialJobs: Job[] = [
-  {
-    id: "JOB-1001",
-    customer: "Mahmud Hasan",
-    service: "AC Installation",
-    location: "Narsingdi",
-    date: "Nov 24, 2026",
-    price: 2500,
-    status: "On the way",
-    progress: 35,
-  },
-  {
-    id: "JOB-1002",
-    customer: "Tanvir Ahmed",
-    service: "Laptop Repair",
-    location: "Dhaka",
-    date: "Nov 25, 2026",
-    price: 1800,
-    status: "In repair",
-    progress: 70,
-  },
-  {
-    id: "JOB-1003",
-    customer: "Rahim Ahmed",
-    service: "Refrigerator Repair",
-    location: "Narsingdi",
-    date: "Nov 26, 2026",
-    price: 2000,
-    status: "On the way",
-    progress: 35,
-  },
-];
+type ApiBooking = {
+  _id: string;
+  serviceTitle?: string;
+  customerName?: string;
+  address?: string;
+  preferredDate?: string;
+  day?: string;
+  finalAmount?: number;
+  basePrice?: number;
+  price?: number;
+  status?: string;
+};
+
+function formatBookingDate(value?: string): string {
+  if (!value) return "Date not set";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function toJob(booking: ApiBooking): Job {
+  const status = (booking.status || "").toLowerCase().replace(/-/g, "_");
+
+  return {
+    id: `JOB-${booking._id.slice(-6).toUpperCase()}`,
+    remoteId: booking._id,
+    customer: booking.customerName || "Customer",
+    service: booking.serviceTitle || "Repair service",
+    location: booking.address || "Address not provided",
+    date: formatBookingDate(booking.preferredDate || booking.day),
+    price: Number(booking.finalAmount ?? booking.basePrice ?? booking.price ?? 0),
+    status:
+      status === "completed"
+        ? "Completed"
+        : status === "in_progress"
+          ? "In repair"
+          : "On the way",
+    progress: status === "completed" ? 100 : status === "in_progress" ? 70 : 35,
+  };
+}
 
 function StatusBadge({ status }: { status: JobStatus }) {
   const styles: Record<JobStatus, string> = {
@@ -74,34 +90,87 @@ function StatusBadge({ status }: { status: JobStatus }) {
 }
 
 export default function ActiveJobsPage() {
-  const [jobs, setJobs] = useState(initialJobs);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionId, setActionId] = useState<string | null>(null);
 
-  const updateJobStatus = (id: string) => {
-    setJobs((previous) =>
-      previous.map((job) => {
-        if (job.id !== id) return job;
+  useEffect(() => {
+    let cancelled = false;
 
-        if (job.status === "On the way") {
-          return {
-            ...job,
-            status: "In repair",
-            progress: 70,
-          };
-        }
+    const loadJobs = async () => {
+      try {
+        const data = await apiGet<{ success: boolean; items?: ApiBooking[] }>(
+          "/api/bookings/technician"
+        );
 
-        if (job.status === "In repair") {
-          return {
-            ...job,
-            status: "Completed",
-            progress: 100,
-          };
-        }
+        if (cancelled) return;
 
-        return job;
-      })
-    );
+        const visible = (data.items || []).filter((booking) => {
+          const status = (booking.status || "").toLowerCase().replace(/-/g, "_");
+          return ["accepted", "in_progress", "completed"].includes(status);
+        });
+
+        setJobs(visible.map(toJob));
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(getApiErrorMessage(err, "Could not load your active jobs."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadJobs();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updateJobStatus = async (id: string) => {
+    if (actionId) return;
+
+    const job = jobs.find((item) => item.id === id);
+
+    if (!job?.remoteId) return;
+
+    const nextStatus =
+      job.status === "On the way"
+        ? "in_progress"
+        : job.status === "In repair"
+          ? "completed"
+          : null;
+
+    if (!nextStatus) return;
+
+    try {
+      setActionId(id);
+      setError("");
+
+      await apiPatch(
+        `/api/bookings/${encodeURIComponent(job.remoteId)}/status`,
+        { status: nextStatus }
+      );
+
+      setJobs((previous) =>
+        previous.map((item) => {
+          if (item.id !== id) return item;
+
+          return nextStatus === "in_progress"
+            ? { ...item, status: "In repair", progress: 70 }
+            : { ...item, status: "Completed", progress: 100 };
+        })
+      );
+    } catch (err) {
+      setError(
+        getApiErrorMessage(err, "Could not update this job status.")
+      );
+    } finally {
+      setActionId(null);
+    }
   };
 
   const filteredJobs = jobs.filter((job) => {
@@ -140,6 +209,15 @@ export default function ActiveJobsPage() {
           Track your accepted repair jobs and update their progress.
         </p>
       </section>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -201,7 +279,11 @@ export default function ActiveJobsPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {filteredJobs.length === 0 ? (
+          {loading ? (
+            <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-10 text-center text-sm text-[#94A3B8] xl:col-span-2">
+              Loading your active jobs...
+            </div>
+          ) : filteredJobs.length === 0 ? (
             <div className="rounded-2xl border border-[#293449] bg-[#151D2E] p-10 text-center xl:col-span-2">
               <ClipboardList
                 size={38}
@@ -285,12 +367,15 @@ export default function ActiveJobsPage() {
                 {job.status !== "Completed" ? (
                   <button
                     onClick={() => updateJobStatus(job.id)}
-                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6366F1] py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                    disabled={actionId !== null}
+                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6366F1] py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 size={17} />
-                    {job.status === "On the way"
-                      ? "Start Repair"
-                      : "Mark as Completed"}
+                    {actionId === job.id
+                      ? "Updating..."
+                      : job.status === "On the way"
+                        ? "Start Repair"
+                        : "Mark as Completed"}
                   </button>
                 ) : (
                   <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-green-500/20 bg-green-500/10 py-3 text-sm font-medium text-green-400">

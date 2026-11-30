@@ -46,6 +46,7 @@ export default function TechnicianProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [originalProfile, setOriginalProfile] =
@@ -99,6 +100,7 @@ export default function TechnicianProfilePage() {
     loadProfile();
   }, []);
 
+  // Handle profile input changes
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -110,44 +112,72 @@ export default function TechnicianProfilePage() {
     }));
   };
 
-  // Profile photo selection
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Upload profile photo through backend to ImgBB
+  const handlePhotoChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Please select a JPG, PNG or WEBP image.");
+      e.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Image size must be less than 5MB.");
+      e.target.value = "";
       return;
     }
 
-    const reader = new FileReader();
+    const formData = new FormData();
+    formData.append("image", file);
 
-    reader.onloadend = () => {
+    setIsUploading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/profile/photo`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.photo) {
+        throw new Error(result.message || "Photo upload failed.");
+      }
+
+      // Store the ImgBB URL returned by backend
       setProfile((prev) => ({
         ...prev,
-        photo: reader.result as string,
+        photo: result.photo,
       }));
 
-      toast.success("Photo selected successfully.");
-    };
-
-    reader.onerror = () => {
-      toast.error("Failed to read image.");
-    };
-
-    reader.readAsDataURL(file);
+      toast.success("Profile photo uploaded successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to upload profile photo."
+      );
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
   };
 
-  // Save profile to backend
+  // Save technician profile
   const handleSave = async () => {
     if (!profile.name.trim() || !profile.phone.trim()) {
       toast.error("Name and phone number are required.");
+      return;
+    }
+
+    if (isUploading) {
+      toast.error("Please wait until photo upload finishes.");
       return;
     }
 
@@ -177,7 +207,7 @@ export default function TechnicianProfilePage() {
         throw new Error(result.message || "Profile update failed.");
       }
 
-      const updatedData = result.user || result.profile || profile;
+      const updatedData = result.user || result.profile || {};
 
       const updatedProfile: Profile = {
         ...profile,
@@ -200,7 +230,7 @@ export default function TechnicianProfilePage() {
     }
   };
 
-  // Cancel editing
+  // Cancel editing and restore saved data
   const handleCancel = () => {
     setProfile(originalProfile);
     setIsEditing(false);
@@ -234,6 +264,7 @@ export default function TechnicianProfilePage() {
 
         {!isEditing ? (
           <button
+            type="button"
             onClick={() => setIsEditing(true)}
             className="flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8]"
           >
@@ -243,8 +274,9 @@ export default function TechnicianProfilePage() {
         ) : (
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={handleCancel}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               className="flex items-center gap-2 rounded-xl border border-[#293449] px-4 py-3 text-sm text-[#CBD5E1] hover:bg-[#1B263A] disabled:opacity-50"
             >
               <X size={17} />
@@ -252,12 +284,17 @@ export default function TechnicianProfilePage() {
             </button>
 
             <button
+              type="button"
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-5 py-3 text-sm font-semibold text-white hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save size={17} />
-              {isSaving ? "Saving..." : "Save Changes"}
+              {isUploading
+                ? "Uploading Photo..."
+                : isSaving
+                  ? "Saving..."
+                  : "Save Changes"}
             </button>
           </div>
         )}
@@ -281,26 +318,33 @@ export default function TechnicianProfilePage() {
 
             {isEditing && (
               <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute -bottom-2 -right-2 rounded-full border-4 border-[#151D2E] bg-[#6366F1] p-2 text-white"
+                disabled={isUploading || isSaving}
+                className="absolute -bottom-2 -right-2 rounded-full border-4 border-[#151D2E] bg-[#6366F1] p-2 text-white disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Upload profile photo"
               >
-                <Camera size={16} />
+                {isUploading ? (
+                  <span className="text-xs">...</span>
+                ) : (
+                  <Camera size={16} />
+                )}
               </button>
             )}
 
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               onChange={handlePhotoChange}
+              disabled={isUploading || isSaving}
               className="hidden"
             />
           </div>
 
           <div className="text-center sm:text-left">
             <h2 className="text-xl font-bold text-[#F8FAFC]">
-              {profile.name}
+              {profile.name || "Your Name"}
             </h2>
             <p className="mt-1 text-sm text-[#94A3B8]">
               Professional Technician
@@ -308,6 +352,14 @@ export default function TechnicianProfilePage() {
             <span className="mt-3 inline-flex rounded-full bg-[#22C55E]/15 px-3 py-1 text-xs font-medium text-[#22C55E]">
               Active Account
             </span>
+
+            {isEditing && (
+              <p className="mt-2 text-xs text-[#64748B]">
+                {isUploading
+                  ? "Uploading photo..."
+                  : "JPG, PNG or WEBP. Maximum size 5MB."}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -333,7 +385,7 @@ export default function TechnicianProfilePage() {
               name="name"
               value={profile.name}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               className={inputClass}
             />
           </div>
@@ -362,7 +414,7 @@ export default function TechnicianProfilePage() {
               name="phone"
               value={profile.phone}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               className={inputClass}
             />
           </div>
@@ -376,7 +428,7 @@ export default function TechnicianProfilePage() {
               name="address"
               value={profile.address}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               className={inputClass}
             />
           </div>
@@ -404,7 +456,7 @@ export default function TechnicianProfilePage() {
               name="experience"
               value={profile.experience}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               className={inputClass}
             />
           </div>
@@ -415,7 +467,7 @@ export default function TechnicianProfilePage() {
               name="skills"
               value={profile.skills}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               className={inputClass}
               placeholder="Example: AC Repair, Electrical Work"
             />
@@ -427,7 +479,7 @@ export default function TechnicianProfilePage() {
               name="bio"
               value={profile.bio}
               onChange={handleChange}
-              disabled={!isEditing || isSaving}
+              disabled={!isEditing || isSaving || isUploading}
               rows={5}
               className={`${inputClass} resize-none`}
               placeholder="Write something about your professional experience..."
@@ -440,12 +492,17 @@ export default function TechnicianProfilePage() {
       {isEditing && (
         <div className="flex justify-end">
           <button
+            type="button"
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || isUploading}
             className="flex items-center gap-2 rounded-xl bg-[#6366F1] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5558E8] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save size={17} />
-            {isSaving ? "Saving..." : "Save Profile"}
+            {isUploading
+              ? "Uploading Photo..."
+              : isSaving
+                ? "Saving..."
+                : "Save Profile"}
           </button>
         </div>
       )}

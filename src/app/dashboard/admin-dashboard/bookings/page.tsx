@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiGet, getApiErrorMessage } from "@/lib/api";
 import {
   Search,
   CalendarDays,
@@ -40,78 +41,69 @@ type Booking = {
   payment: PaymentStatus;
 };
 
-const initialBookings: Booking[] = [
-  {
-    id: "FM-1001",
-    customer: "Sami Hasan",
-    email: "sami@example.com",
-    technician: "Rahim Uddin",
-    service: "AC Servicing",
-    category: "AC Repair",
-    date: "Nov 25, 2026",
-    time: "10:00 AM",
-    location: "Narsingdi",
-    amount: 1500,
-    status: "Pending",
-    payment: "Unpaid",
-  },
-  {
-    id: "FM-1002",
-    customer: "Nusrat Jahan",
-    email: "nusrat@example.com",
-    technician: "Imran Khan",
-    service: "Laptop Repair",
-    category: "Laptop Repair",
-    date: "Nov 24, 2026",
-    time: "12:00 PM",
-    location: "Dhaka",
-    amount: 2500,
-    status: "In Progress",
-    payment: "Unpaid",
-  },
-  {
-    id: "FM-1003",
-    customer: "Hasan Mahmud",
-    email: "hasan@example.com",
-    technician: "Rahim Uddin",
-    service: "Mobile Display Repair",
-    category: "Mobile Repair",
-    date: "Nov 22, 2026",
-    time: "03:00 PM",
-    location: "Narsingdi",
-    amount: 3000,
-    status: "Completed",
-    payment: "Paid",
-  },
-  {
-    id: "FM-1004",
-    customer: "Sadia Akter",
-    email: "sadia@example.com",
-    technician: "Nusrat Jahan",
-    service: "Washing Machine Repair",
-    category: "Appliance Repair",
-    date: "Nov 21, 2026",
-    time: "11:00 AM",
-    location: "Dhaka",
-    amount: 1200,
-    status: "Accepted",
-    payment: "Unpaid",
-  },
-  {
-    id: "FM-1005",
-    customer: "Imran Ahmed",
-    email: "imran@example.com",
-    technician: "Hasan Mahmud",
-    service: "Smart TV Repair",
-    category: "TV Repair",
-    date: "Nov 19, 2026",
-    time: "02:00 PM",
-    location: "Narsingdi",
-    amount: 1800,
-    status: "Cancelled",
-    payment: "Unpaid",
-  },
-];
+type ApiBooking = {
+  _id: string;
+  customerName?: string;
+  customerEmail?: string;
+  technicianName?: string | null;
+  serviceTitle?: string;
+  category?: string | null;
+  preferredDate?: string;
+  day?: string;
+  time?: string;
+  address?: string;
+  finalAmount?: number;
+  basePrice?: number;
+  price?: number;
+  status?: string;
+  paymentStatus?: string;
+  payment?: string;
+};
+
+function formatBookingDate(value?: string): string {
+  if (!value) return "Date not set";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function toBooking(item: ApiBooking): Booking {
+  const status = (item.status || "").toLowerCase().replace(/-/g, "_");
+
+  return {
+    id: `FM-${item._id.slice(-6).toUpperCase()}`,
+    customer: item.customerName || "Customer",
+    email: item.customerEmail || "",
+    technician: item.technicianName || "Not assigned",
+    service: item.serviceTitle || "Repair service",
+    category: item.category || "General",
+    date: formatBookingDate(item.preferredDate || item.day),
+    time: item.time || "Not set",
+    location: item.address || "Not provided",
+    amount: Number(item.finalAmount ?? item.basePrice ?? item.price ?? 0),
+    status:
+      status === "completed"
+        ? "Completed"
+        : status === "in_progress"
+          ? "In Progress"
+          : status === "accepted"
+            ? "Accepted"
+            : status === "cancelled" || status === "rejected"
+              ? "Cancelled"
+              : "Pending",
+    payment:
+      (item.paymentStatus || item.payment || "").toLowerCase() === "paid"
+        ? "Paid"
+        : "Unpaid",
+  };
+}
 
 function StatusBadge({ status }: { status: BookingStatus }) {
   const styles: Record<BookingStatus, string> = {
@@ -144,11 +136,41 @@ function PaymentBadge({ status }: { status: PaymentStatus }) {
 }
 
 export default function AdminBookingsPage() {
-  const [bookings] = useState(initialBookings);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [paymentFilter, setPaymentFilter] = useState("All");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadBookings = async () => {
+      try {
+        const data = await apiGet<{ success: boolean; items?: ApiBooking[] }>(
+          "/api/admin/bookings"
+        );
+
+        if (cancelled) return;
+
+        setBookings((data.items || []).map(toBooking));
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(getApiErrorMessage(err, "Could not load bookings."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadBookings();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredBookings = useMemo(() => {
     return bookings.filter((booking) => {
@@ -217,6 +239,15 @@ export default function AdminBookingsPage() {
           Monitor and manage all platform service bookings.
         </p>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -308,7 +339,18 @@ export default function AdminBookingsPage() {
             </thead>
 
             <tbody className="divide-y divide-[#253044]">
-              {filteredBookings.map((booking) => (
+              {loading && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-6 py-12 text-center text-sm text-slate-400"
+                  >
+                    Loading bookings...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filteredBookings.map((booking) => (
                 <tr
                   key={booking.id}
                   className="transition hover:bg-[#1c2940]/50"
@@ -362,7 +404,7 @@ export default function AdminBookingsPage() {
                 </tr>
               ))}
 
-              {filteredBookings.length === 0 && (
+              {!loading && filteredBookings.length === 0 && (
                 <tr>
                   <td
                     colSpan={8}

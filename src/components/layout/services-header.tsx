@@ -1,15 +1,27 @@
+
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Wrench } from "@/components/ui/icons";
 import { authClient, signOut } from "@/lib/auth-client";
 
-// Shared header for the services pages. It matches the navbar in the PDF.
+// Shared header for the services pages.
 export function ServicesHeader() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
+
+  // Get the logged-in user's profile photo.
+  const profileImage =
+    (user as typeof user & { photo?: string })?.photo ||
+    user?.image ||
+    "";
+
+  // Show the user's first name initial if no photo exists.
+  const avatarInitial =
+    user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
   const dashboardHref =
     user?.role === "technician"
@@ -54,7 +66,7 @@ export function ServicesHeader() {
           </Link>
         </nav>
 
-        <div className="ml-auto flex gap-2 sm:gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           {isPending ? (
             <span
               aria-hidden="true"
@@ -62,12 +74,36 @@ export function ServicesHeader() {
             />
           ) : user ? (
             <>
+              {/* User profile avatar */}
+              <Link
+                href={dashboardHref}
+                aria-label="Open dashboard"
+                title="My Dashboard"
+                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#6366F1] bg-[#293449] sm:h-11 sm:w-11"
+              >
+                {profileImage ? (
+                  <Image
+                    src={profileImage}
+                    alt={`${user.name || "User"} profile`}
+                    fill
+                    sizes="44px"
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-sm font-bold text-white">
+                    {avatarInitial}
+                  </span>
+                )}
+              </Link>
+
               <Link
                 href={dashboardHref}
                 className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[#293449] px-3.5 text-sm font-semibold transition hover:border-[#A5B4FC] sm:h-11 sm:px-5 sm:text-[15px]"
               >
                 Dashboard
               </Link>
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -84,6 +120,7 @@ export function ServicesHeader() {
               >
                 Sign In
               </Link>
+
               <Link
                 href="/sign-up"
                 className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-[#6366F1] px-3.5 text-sm font-semibold transition hover:brightness-110 sm:h-11 sm:px-5 sm:text-[15px]"

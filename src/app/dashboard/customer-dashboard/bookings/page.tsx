@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
-import { apiGet, getApiErrorMessage } from "@/lib/api";
+import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
 import { formatUsd } from "@/lib/utils";
 
 type Booking = {
@@ -81,6 +81,8 @@ export default function CustomerBookingsPage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   // Login না থাকলে Sign In page-এ পাঠাবে
   useEffect(() => {
@@ -162,25 +164,43 @@ export default function CustomerBookingsPage() {
   }, [session, isPending, router]);
 
   // Cancel confirmation
-  const handleCancel = () => {
-    if (!selectedBooking) return;
+  const handleCancel = async () => {
+    if (!selectedBooking || cancelling) return;
 
-    // এটি আপাতত শুধু UI state পরিবর্তন করছে।
-    // Database cancellation-এর জন্য backend API integration প্রয়োজন।
-    setBookings((previousBookings) =>
-      previousBookings.map((booking) =>
-        booking.id === selectedBooking
-          ? { ...booking, status: "Cancelled" }
-          : booking
-      )
-    );
+    const booking = bookings.find((item) => item.id === selectedBooking);
 
-    setSelectedBooking(null);
+    if (!booking?.remoteId) {
+      setCancelError("Booking ID is missing. Please reload the page.");
+      return;
+    }
+
+    try {
+      setCancelling(true);
+      setCancelError(null);
+
+      await apiPatch(`/api/bookings/${encodeURIComponent(booking.remoteId)}/cancel`, {});
+
+      setBookings((previousBookings) =>
+        previousBookings.map((item) =>
+          item.id === selectedBooking
+            ? { ...item, status: "Cancelled" }
+            : item
+        )
+      );
+
+      setSelectedBooking(null);
+    } catch (error) {
+      setCancelError(
+        getApiErrorMessage(error, "Could not cancel this booking.")
+      );
+    } finally {
+      setCancelling(false);
+    }
   };
 
-  const handlePayment = (bookingId: string) => {
-    alert(
-      `Payment for ${bookingId} will be available after Stripe integration.`
+  const handlePayment = (remoteId: string) => {
+    router.push(
+      `/dashboard/customer-dashboard/payments?bookingId=${encodeURIComponent(remoteId)}`
     );
   };
 
@@ -301,7 +321,10 @@ export default function CustomerBookingsPage() {
                   {booking.status === "Requested" && (
                     <button
                       type="button"
-                      onClick={() => setSelectedBooking(booking.id)}
+                      onClick={() => {
+                        setCancelError(null);
+                        setSelectedBooking(booking.id);
+                      }}
                       className="rounded-lg border border-red-500/40 px-4 py-2 text-sm text-red-400 transition hover:bg-red-500/10"
                     >
                       Cancel
@@ -312,7 +335,7 @@ export default function CustomerBookingsPage() {
                     booking.payment === "Unpaid" && (
                       <button
                         type="button"
-                        onClick={() => handlePayment(booking.id)}
+                        onClick={() => handlePayment(booking.remoteId ?? booking.id)}
                         className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500"
                       >
                         Pay Now
@@ -348,11 +371,21 @@ export default function CustomerBookingsPage() {
               Are you sure you want to cancel booking {selectedBooking}?
             </p>
 
+            {cancelError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400"
+              >
+                {cancelError}
+              </p>
+            )}
+
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedBooking(null)}
-                className="rounded-lg border border-[#293449] px-4 py-2 text-sm text-slate-300 hover:bg-[#293449]"
+                disabled={cancelling}
+                className="rounded-lg border border-[#293449] px-4 py-2 text-sm text-slate-300 hover:bg-[#293449] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Keep Booking
               </button>
@@ -360,9 +393,10 @@ export default function CustomerBookingsPage() {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600"
+                disabled={cancelling}
+                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Yes, Cancel
+                {cancelling ? "Cancelling..." : "Yes, Cancel"}
               </button>
             </div>
           </div>

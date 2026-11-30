@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiGet, getApiErrorMessage } from "@/lib/api";
 import {
   Search,
   Wallet,
-  TrendingUp,
   CreditCard,
   Receipt,
   Eye,
@@ -27,63 +27,46 @@ type Transaction = {
   status: "Successful" | "Pending" | "Failed";
 };
 
-const initialTransactions: Transaction[] = [
-  {
-    id: "TXN-1001",
-    customer: "Sami Hasan",
-    email: "sami@example.com",
-    service: "AC Servicing",
-    technician: "Rahim Uddin",
-    amount: 1500,
+type ApiPayment = {
+  _id: string;
+  transactionId?: string;
+  customerName?: string;
+  customerEmail?: string;
+  serviceTitle?: string;
+  technicianName?: string | null;
+  amount?: number;
+  paymentStatus?: string;
+  paidAt?: string;
+};
+
+function toTransaction(payment: ApiPayment): Transaction {
+  const paidAt = payment.paidAt ? new Date(payment.paidAt) : null;
+  const status = (payment.paymentStatus || "").toLowerCase();
+
+  return {
+    id: payment.transactionId || `TXN-${payment._id.slice(-6).toUpperCase()}`,
+    customer: payment.customerName || "Customer",
+    email: payment.customerEmail || "",
+    service: payment.serviceTitle || "Repair service",
+    technician: payment.technicianName || "N/A",
+    amount: Number(payment.amount) || 0,
     method: "Stripe",
-    date: "Nov 25, 2026",
-    status: "Successful",
-  },
-  {
-    id: "TXN-1002",
-    customer: "Nusrat Jahan",
-    email: "nusrat@example.com",
-    service: "Laptop Repair",
-    technician: "Imran Khan",
-    amount: 2500,
-    method: "Stripe",
-    date: "Nov 24, 2026",
-    status: "Pending",
-  },
-  {
-    id: "TXN-1003",
-    customer: "Hasan Mahmud",
-    email: "hasan@example.com",
-    service: "Mobile Display Repair",
-    technician: "Rahim Uddin",
-    amount: 3000,
-    method: "Stripe",
-    date: "Nov 22, 2026",
-    status: "Successful",
-  },
-  {
-    id: "TXN-1004",
-    customer: "Sadia Akter",
-    email: "sadia@example.com",
-    service: "Washing Machine Repair",
-    technician: "Nusrat Jahan",
-    amount: 1200,
-    method: "Stripe",
-    date: "Nov 21, 2026",
-    status: "Failed",
-  },
-  {
-    id: "TXN-1005",
-    customer: "Imran Ahmed",
-    email: "imran@example.com",
-    service: "Smart TV Repair",
-    technician: "Hasan Mahmud",
-    amount: 1800,
-    method: "Stripe",
-    date: "Nov 19, 2026",
-    status: "Successful",
-  },
-];
+    date:
+      paidAt && !Number.isNaN(paidAt.getTime())
+        ? paidAt.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
+        : "N/A",
+    status:
+      status === "paid"
+        ? "Successful"
+        : status === "failed"
+          ? "Failed"
+          : "Pending",
+  };
+}
 
 function TransactionBadge({
   status,
@@ -104,12 +87,44 @@ function TransactionBadge({
 }
 
 export default function AdminTransactionsPage() {
-  const [transactions] = useState(initialTransactions);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [methodFilter, setMethodFilter] = useState("All");
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTransactions = async () => {
+      try {
+        const data = await apiGet<{ success: boolean; items?: ApiPayment[] }>(
+          "/api/admin/payments"
+        );
+
+        if (cancelled) return;
+
+        setTransactions((data.items || []).map(toTransaction));
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(
+          getApiErrorMessage(err, "Could not load payment transactions.")
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadTransactions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
@@ -240,6 +255,15 @@ export default function AdminTransactionsPage() {
         </button>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+        >
+          {error}
+        </div>
+      )}
+
       {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => {
@@ -325,7 +349,18 @@ export default function AdminTransactionsPage() {
             </thead>
 
             <tbody className="divide-y divide-[#253044]">
-              {filteredTransactions.map((transaction) => (
+              {loading && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-6 py-12 text-center text-sm text-slate-400"
+                  >
+                    Loading transactions...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filteredTransactions.map((transaction) => (
                 <tr
                   key={transaction.id}
                   className="transition hover:bg-[#1c2940]/50"
@@ -375,7 +410,7 @@ export default function AdminTransactionsPage() {
                 </tr>
               ))}
 
-              {filteredTransactions.length === 0 && (
+              {!loading && filteredTransactions.length === 0 && (
                 <tr>
                   <td
                     colSpan={8}

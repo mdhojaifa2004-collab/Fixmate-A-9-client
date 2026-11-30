@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   User,
   Mail,
@@ -13,64 +13,224 @@ import {
   FileText,
   Lock,
 } from "lucide-react";
+import { toast } from "sonner";
+
+type AdminProfile = {
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  address: string;
+  bio: string;
+  photo: string;
+};
+
+const initialProfile: AdminProfile = {
+  name: "",
+  email: "",
+  phone: "",
+  role: "Administrator",
+  address: "",
+  bio: "",
+  photo: "",
+};
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function AdminProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [profile, setProfile] = useState({
-    name: "Admin User",
-    email: "admin@fixmate.com",
-    phone: "+880 1700-000000",
-    role: "Administrator",
-    address: "Narsingdi, Bangladesh",
-    bio: "Managing and monitoring the FixMate platform.",
-  });
+  const [profile, setProfile] = useState<AdminProfile>(initialProfile);
+  const [originalProfile, setOriginalProfile] =
+    useState<AdminProfile>(initialProfile);
 
-  const [profileImage, setProfileImage] = useState("");
-  const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
+  // Load logged-in admin profile
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/profile`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Failed to load profile.");
+        }
+
+        const data = result.user || result.profile;
+
+        if (!data) {
+          throw new Error("Profile data not found.");
+        }
+
+        const loadedProfile: AdminProfile = {
+          name: data.name || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          role: data.role || "Administrator",
+          address: data.address || "",
+          bio: data.bio || "",
+          photo: data.photo || "",
+        };
+
+        setProfile(loadedProfile);
+        setOriginalProfile(loadedProfile);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to load admin profile."
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  // Handle input changes
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    setProfile({
-      ...profile,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+
+    setProfile((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
-  const handleImageChange = (
+  // Upload admin profile photo through backend to ImgBB
+  const handleImageChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setMessage("Please select a valid image.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Please select a JPG, PNG or WEBP image.");
+      e.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setMessage("Image size must be less than 5MB.");
+      toast.error("Image size must be less than 5MB.");
+      e.target.value = "";
       return;
     }
 
-    const reader = new FileReader();
+    const formData = new FormData();
+    formData.append("image", file);
 
-    reader.onloadend = () => {
-      setProfileImage(reader.result as string);
-      setMessage("");
-    };
+    setIsUploading(true);
 
-    reader.readAsDataURL(file);
+    try {
+      const response = await fetch(`${API_URL}/api/profile/photo`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.photo) {
+        throw new Error(result.message || "Photo upload failed.");
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        photo: result.photo,
+      }));
+
+      toast.success("Profile photo uploaded successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to upload profile photo."
+      );
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  // Save admin profile information
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    // Backend API connection will be added later.
-    setMessage("Profile changes saved locally for this demo.");
+    if (!profile.name.trim() || !profile.phone.trim()) {
+      toast.error("Name and phone number are required.");
+      return;
+    }
+
+    if (isUploading) {
+      toast.error("Please wait until photo upload finishes.");
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/profile`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: profile.name,
+          phone: profile.phone,
+          address: profile.address,
+          bio: profile.bio,
+          photo: profile.photo,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Profile update failed.");
+      }
+
+      const updatedData = result.user || result.profile || {};
+
+      const updatedProfile: AdminProfile = {
+        ...profile,
+        ...updatedData,
+      };
+
+      setProfile(updatedProfile);
+      setOriginalProfile(updatedProfile);
+
+      toast.success("Admin profile updated successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Profile update failed."
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="py-20 text-center text-slate-400">
+        Loading admin profile...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-7">
@@ -87,37 +247,46 @@ export default function AdminProfilePage() {
         <div className="flex flex-col items-center gap-5 sm:flex-row">
           <div className="relative">
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[#293449] bg-indigo-500/10 text-3xl font-bold text-indigo-400">
-              {profileImage ? (
+              {profile.photo ? (
                 <img
-                  src={profileImage}
+                  src={profile.photo}
                   alt="Admin profile"
                   className="h-full w-full object-cover"
                 />
               ) : (
-                profile.name.charAt(0).toUpperCase()
+                profile.name.charAt(0).toUpperCase() || "A"
               )}
             </div>
 
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#151e30] bg-indigo-600 text-white transition hover:bg-indigo-500"
+              disabled={isUploading || isSaving}
+              className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#151e30] bg-indigo-600 text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
               aria-label="Upload profile image"
             >
-              <Camera size={16} />
+              {isUploading ? (
+                <span className="text-xs">...</span>
+              ) : (
+                <Camera size={16} />
+              )}
             </button>
 
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               onChange={handleImageChange}
+              disabled={isUploading || isSaving}
               className="hidden"
             />
           </div>
 
           <div className="text-center sm:text-left">
-            <h3 className="text-xl font-bold">{profile.name}</h3>
+            <h3 className="text-xl font-bold">
+              {profile.name || "Admin User"}
+            </h3>
+
             <p className="mt-1 text-sm text-slate-400">
               {profile.email}
             </p>
@@ -128,7 +297,9 @@ export default function AdminProfilePage() {
             </span>
 
             <p className="mt-3 text-xs text-slate-500">
-              JPG, PNG or WEBP. Maximum file size 5MB.
+              {isUploading
+                ? "Uploading profile photo..."
+                : "JPG, PNG or WEBP. Maximum file size 5MB."}
             </p>
           </div>
         </div>
@@ -161,8 +332,9 @@ export default function AdminProfilePage() {
                 name="name"
                 value={profile.name}
                 onChange={handleChange}
+                disabled={isSaving || isUploading}
                 required
-                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 placeholder="Enter your name"
               />
             </div>
@@ -208,7 +380,8 @@ export default function AdminProfilePage() {
                 name="phone"
                 value={profile.phone}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500"
+                disabled={isSaving || isUploading}
+                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 placeholder="Enter phone number"
               />
             </div>
@@ -246,7 +419,8 @@ export default function AdminProfilePage() {
                 name="address"
                 value={profile.address}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500"
+                disabled={isSaving || isUploading}
+                className="w-full rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 placeholder="Enter your address"
               />
             </div>
@@ -266,29 +440,32 @@ export default function AdminProfilePage() {
                 name="bio"
                 value={profile.bio}
                 onChange={handleChange}
+                disabled={isSaving || isUploading}
                 rows={4}
-                className="w-full resize-none rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500"
+                maxLength={300}
+                className="w-full resize-none rounded-xl border border-[#293449] bg-[#101827] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 placeholder="Write something about yourself..."
               />
             </div>
+            <p className="mt-1 text-right text-xs text-slate-500">
+              {profile.bio.length}/300 characters
+            </p>
           </div>
         </div>
-
-        {/* Message */}
-        {message && (
-          <div className="mt-5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-300">
-            {message}
-          </div>
-        )}
 
         {/* Save Button */}
         <div className="mt-8 flex justify-end border-t border-[#253044] pt-6">
           <button
             type="submit"
-            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+            disabled={isSaving || isUploading}
+            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={17} />
-            Save Changes
+            {isUploading
+              ? "Uploading Photo..."
+              : isSaving
+                ? "Saving..."
+                : "Save Changes"}
           </button>
         </div>
       </form>

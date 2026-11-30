@@ -18,6 +18,8 @@ const CANCELED_MESSAGE =
 export default function CheckoutCard() {
   const searchParams = useSearchParams();
   const canceled = Boolean(searchParams.get("canceled"));
+  // bookingId sent with the existing checkout request (e.g. /payments?bookingId=...)
+  const bookingId = searchParams.get("bookingId") || undefined;
 
   const [amount, setAmount] = useState(DEFAULT_AMOUNT);
   const [loading, setLoading] = useState(false);
@@ -175,6 +177,9 @@ export default function CheckoutCard() {
 
       <form action="/api/checkout_sessions" method="POST">
         <section>
+          {bookingId && (
+            <input type="hidden" name="bookingId" value={bookingId} />
+          )}
           <button
             type="submit"
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
