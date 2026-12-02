@@ -12,6 +12,8 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
+import { toast } from "sonner";
+
 
 type JobStatus = "On the way" | "In repair" | "Completed";
 
@@ -117,7 +119,9 @@ export default function ActiveJobsPage() {
       } catch (err) {
         if (cancelled) return;
 
-        setError(getApiErrorMessage(err, "Could not load your active jobs."));
+        const message = getApiErrorMessage(err, "Could not load your active jobs.");
+        setError(message);
+        toast.error(message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -155,6 +159,12 @@ export default function ActiveJobsPage() {
         { status: nextStatus }
       );
 
+      toast.success(
+        nextStatus === "in_progress"
+          ? "Repair started successfully!"
+          : "Job marked as completed successfully!"
+      );
+
       setJobs((previous) =>
         previous.map((item) => {
           if (item.id !== id) return item;
@@ -165,11 +175,13 @@ export default function ActiveJobsPage() {
         })
       );
     } catch (err) {
-      setError(
-        getApiErrorMessage(err, "Could not update this job status.")
+      const message = getApiErrorMessage(
+        err,
+        "Could not update this job status."
       );
-    } finally {
-      setActionId(null);
+
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -197,6 +209,8 @@ export default function ActiveJobsPage() {
   const completedCount = jobs.filter(
     (job) => job.status === "Completed"
   ).length;
+
+
 
   return (
     <div className="space-y-7">

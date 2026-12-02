@@ -13,6 +13,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
+import { toast } from "sonner";
+
 
 type RequestStatus = "Pending" | "Accepted" | "Declined";
 
@@ -138,9 +140,13 @@ export default function TechnicianRequestsPage() {
       } catch (err) {
         if (cancelled) return;
 
-        setError(
-          getApiErrorMessage(err, "Could not load your service requests.")
+        const message = getApiErrorMessage(
+          err,
+          "Could not load your service requests."
         );
+
+        setError(message);
+        toast.error(message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -172,26 +178,36 @@ export default function TechnicianRequestsPage() {
     }
 
     try {
-      setActionId(id);
-      setError("");
+  setActionId(id);
+  setError("");
 
-      await apiPatch(
-        `/api/bookings/${encodeURIComponent(request.remoteId)}/status`,
-        { status: status === "Accepted" ? "accepted" : "rejected" }
-      );
+  await apiPatch(
+    `/api/bookings/${encodeURIComponent(request.remoteId)}/status`,
+    { status: status === "Accepted" ? "accepted" : "rejected" }
+  );
 
-      setRequests((previous) =>
-        previous.map((item) =>
-          item.id === id ? { ...item, status } : item
-        )
-      );
-    } catch (err) {
-      setError(
-        getApiErrorMessage(err, "Could not update this request.")
-      );
-    } finally {
-      setActionId(null);
-    }
+  setRequests((previous) =>
+    previous.map((item) =>
+      item.id === id ? { ...item, status } : item
+    )
+  );
+
+  toast.success(
+    status === "Accepted"
+      ? "Booking request accepted successfully!"
+      : "Booking request declined successfully!"
+  );
+} catch (err) {
+  const message = getApiErrorMessage(
+    err,
+    "Could not update this request."
+  );
+
+  setError(message);
+  toast.error(message);
+} finally {
+  setActionId(null);
+}
   };
 
   const filteredRequests = requests.filter((request) => {

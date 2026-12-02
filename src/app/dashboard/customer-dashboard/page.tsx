@@ -1,8 +1,7 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
-import CheckoutCard from "@/components/customer/checkout-card";
+import { Suspense } from "react";
 import Link from "next/link";
 
 const stats = [
@@ -128,9 +127,6 @@ function DashboardSkeleton() {
 function CustomerDashboardContent() {
   const activeBooking = bookings[0];
 
-  // Controls Checkout Card visibility
-  const [showCheckout, setShowCheckout] = useState(false);
-
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       {/* Welcome Section */}
@@ -159,43 +155,16 @@ function CustomerDashboardContent() {
               <span className="text-lg">+</span>
               Book a Service
             </Link>
-            <button
-              type="button"
-              onClick={() => setShowCheckout((isOpen) => !isOpen)}
+            <Link
+              href="/dashboard/customer-dashboard/payments"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-semibold text-indigo-300 transition hover:bg-indigo-500/20"
             >
               <span>$</span>
               Pay Out
               <span>→</span>
-            </button>
+            </Link>
           </div>
       </section>
-
-      {/* Stripe Checkout Card */}
-      {showCheckout && (
-        <section className="rounded-2xl border border-[#293449] bg-[#151D2E] p-5 sm:p-7">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[#F8FAFC]">
-                Stripe Payment
-              </h2>
-              <p className="mt-1 text-sm text-[#94A3B8]">
-                Select your preferred payment amount.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowCheckout(false)}
-              className="rounded-lg border border-[#293449] px-3 py-2 text-sm text-[#94A3B8] transition hover:bg-[#293449] hover:text-white"
-            >
-              Close ✕
-            </button>
-          </div>
-
-          <CheckoutCard />
-        </section>
-      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

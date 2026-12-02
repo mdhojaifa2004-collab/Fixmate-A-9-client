@@ -140,9 +140,10 @@ const technicianName = isPending
 
           <div className="mt-4 flex items-center gap-2 text-sm text-[#94A3B8]">
             <CalendarDays size={16} />
-            <span>November 25, 2026</span>
+            <span>December 2, 2026</span>
           </div>
         </div>
+          
 
         {/* Availability */}
         <div className="min-w-[220px] rounded-xl border border-[#293449] bg-[#090F1D] p-4">

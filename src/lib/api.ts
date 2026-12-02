@@ -1,4 +1,6 @@
 
+import { authFetch } from "./auth-fetch";
+
 // Express backend-এর single source of truth।
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -60,7 +62,7 @@ async function toApiError(
 
 // GET request
 export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(`${API_BASE_URL}${path}`, {
     method: "GET",
     credentials: "include",
     headers: {
@@ -80,7 +82,7 @@ export async function apiPost<T>(
   path: string,
   body: unknown
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     credentials: "include",
     headers: {
@@ -102,7 +104,7 @@ export async function apiPatch<T>(
   path: string,
   body: unknown
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(`${API_BASE_URL}${path}`, {
     method: "PATCH",
     credentials: "include",
     headers: {

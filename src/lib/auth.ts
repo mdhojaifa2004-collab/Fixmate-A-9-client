@@ -1,6 +1,10 @@
 import { betterAuth } from "better-auth";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { jwt } from "better-auth/plugins/jwt";
+
+// Issuer and audience must match exactly on the Express verifier.
+const AUTH_URL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, "");
 
 // MongoDB connection .env থেকে আসবে — কোনো credential সোর্সে হার্ডকোড করা হয় না।
 const MONGO_URL = process.env.BETTER_AUTH_DB_URL;
@@ -33,11 +37,48 @@ const socialProviders =
     : {};
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL as string,
+  baseURL: AUTH_URL as string,
   emailAndPassword: {
     enabled: true,
   },
+    plugins: [
+    jwt({
+      jwt: {
+        issuer: AUTH_URL,
+        audience: AUTH_URL,
+        expirationTime: "15m",
+        // Explicit `sub` claim: the trusted Better Auth user id.
+        getSubject: ({ user }) => user.id,
+        // Only non-sensitive identity claims; role comes from the trusted
+        // signup transform above, never from raw signup input.
+        definePayload: ({ user }) => ({
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        }),
+      },
+    }),
+  ],  
+
   socialProviders,
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: AUTH_URL,
+        audience: AUTH_URL,
+        expirationTime: "15m",
+        // Explicit `sub` claim: the trusted Better Auth user id.
+        getSubject: ({ user }) => user.id,
+        // Only non-sensitive identity claims; role comes from the trusted
+        // signup transform above, never from raw signup input.
+        definePayload: ({ user }) => ({
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        }),
+      },
+    }),
+  ],
   user: {
     additionalFields: {
       // Public signup may choose customer or technician only.

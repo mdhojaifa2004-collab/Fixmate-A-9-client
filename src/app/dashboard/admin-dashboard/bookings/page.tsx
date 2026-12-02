@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, getApiErrorMessage } from "@/lib/api";
+import { toast } from "sonner";
 import {
   Search,
   CalendarDays,
@@ -124,11 +125,10 @@ function StatusBadge({ status }: { status: BookingStatus }) {
 function PaymentBadge({ status }: { status: PaymentStatus }) {
   return (
     <span
-      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-        status === "Paid"
+      className={`rounded-full px-3 py-1 text-xs font-semibold ${status === "Paid"
           ? "bg-green-500/10 text-green-400"
           : "bg-amber-500/10 text-amber-400"
-      }`}
+        }`}
     >
       {status}
     </span>
@@ -159,7 +159,13 @@ export default function AdminBookingsPage() {
       } catch (err) {
         if (cancelled) return;
 
-        setError(getApiErrorMessage(err, "Could not load bookings."));
+        const message = getApiErrorMessage(
+          err,
+          "Could not load bookings."
+        );
+
+        setError(message);
+        toast.error(message);
       } finally {
         if (!cancelled) setLoading(false);
       }

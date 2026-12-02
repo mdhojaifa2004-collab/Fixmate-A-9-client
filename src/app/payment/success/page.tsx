@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Car, Home, MapPin, Sparkles } from "lucide-react";
+import { authFetch } from "@/lib/auth-fetch";
 
 // Gari koto somoy e destination e pouchabe (millisecond)
 const DRIVE_DURATION = 1500;
@@ -35,7 +36,7 @@ export default function PaymentSuccessPage() {
       setVerification("verifying");
 
       try {
-        const response = await fetch(`${API_URL}/api/payments/verify`, {
+        const response = await authFetch(`${API_URL}/api/payments/verify`, {
           method: "POST",
           credentials: "include",
           headers: {

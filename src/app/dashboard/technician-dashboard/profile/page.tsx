@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/auth-fetch";
 
 type Profile = {
   name: string;
@@ -63,7 +64,7 @@ export default function TechnicianProfilePage() {
   useEffect(() => {
     const loadProfile = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/profile`, {
+        const response = await authFetch(`${API_URL}/api/profile`, {
           method: "GET",
           credentials: "include",
         });
@@ -154,7 +155,7 @@ export default function TechnicianProfilePage() {
     setIsSaving(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/profile`, {
+      const response = await authFetch(`${API_URL}/api/profile`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -200,10 +201,11 @@ export default function TechnicianProfilePage() {
   };
 
   // Cancel editing and restore saved data
-  const handleCancel = () => {
-    setProfile(originalProfile);
-    setIsEditing(false);
-  };
+ const handleCancel = () => {
+  setProfile(originalProfile);
+  setIsEditing(false);
+  toast.info("Profile editing cancelled.");
+};
 
   const inputClass =
     "mt-2 w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-3 text-sm text-[#F8FAFC] outline-none transition focus:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-60";

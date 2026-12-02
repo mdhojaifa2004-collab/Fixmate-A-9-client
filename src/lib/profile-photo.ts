@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api";
+import { authFetch } from "@/lib/auth-fetch";
 
 export const MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024;
 
@@ -49,7 +50,7 @@ export async function uploadProfilePhoto(file: File): Promise<string> {
   const formData = new FormData();
   formData.append("image", file);
 
-  const response = await fetch(`${API_BASE_URL}/api/profile/photo`, {
+  const response = await authFetch(`${API_BASE_URL}/api/profile/photo`, {
     method: "POST",
     body: formData,
     credentials: "include",

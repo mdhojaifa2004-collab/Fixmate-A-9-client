@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useProfilePhoto } from "@/components/dashboard/shared/profile-photo-context";
+import { authFetch } from "@/lib/auth-fetch";
 
 type AdminProfile = {
   name: string;
@@ -61,7 +62,7 @@ export default function AdminProfilePage() {
   useEffect(() => {
     const loadProfile = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/profile`, {
+        const response = await authFetch(`${API_URL}/api/profile`, {
           method: "GET",
           credentials: "include",
         });
@@ -153,7 +154,7 @@ export default function AdminProfilePage() {
     setIsSaving(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/profile`, {
+      const response = await authFetch(`${API_URL}/api/profile`, {
         method: "PATCH",
         credentials: "include",
         headers: {

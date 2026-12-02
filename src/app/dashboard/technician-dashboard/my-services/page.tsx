@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
+import { toast } from "sonner";
 import {
   Plus,
   Search,
@@ -122,11 +122,13 @@ export default function MyServicesPage() {
         (result.services ?? result.items ?? []).map(mapService)
       );
     } catch (error) {
-      setLoadError(
+      const message =
         error instanceof Error
           ? error.message
-          : "Could not load services."
-      );
+          : "Could not load services.";
+
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -159,12 +161,12 @@ export default function MyServicesPage() {
     const price = Number(formData.price);
 
     if (!Number.isFinite(price) || price <= 0) {
-      alert("Please enter a valid USD price.");
+      toast.error("Please enter a valid USD price.");
       return;
     }
 
     if (editingId !== null) {
-      alert("Edit API এখনো যুক্ত করা হয়নি।");
+      toast.error("Edit service API is not connected yet.");
       return;
     }
 
@@ -187,13 +189,13 @@ export default function MyServicesPage() {
 
       await loadServices();
 
-      alert("Service submitted successfully for admin approval!");
+      toast.success("Service submitted successfully for admin approval!");
 
       setModalOpen(false);
       setFormData(emptyForm);
       setEditingId(null);
     } catch (error) {
-      alert(
+      toast.error(
         error instanceof Error
           ? error.message
           : "Something went wrong."
@@ -204,7 +206,8 @@ export default function MyServicesPage() {
   };
 
   const handleDelete = (id: string) => {
-    alert("Delete API এখনো যুক্ত করা হয়নি।");
+    // Delete API is not connected yet.
+    toast.error("Delete service API is not connected yet.");
   };
 
   const filteredServices = services.filter((service) => {

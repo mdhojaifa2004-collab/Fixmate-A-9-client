@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { API_BASE_URL } from "@/lib/api";
+import { authFetch } from "@/lib/auth-fetch";
 import { useSession } from "@/lib/auth-client";
 import {
   getProfilePhotoError,
@@ -75,7 +76,7 @@ export function ProfilePhotoProvider({ children }: { children: ReactNode }) {
 
     const loadProfile = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/profile`, {
+        const response = await authFetch(`${API_BASE_URL}/api/profile`, {
           method: "GET",
           credentials: "include",
           cache: "no-store",

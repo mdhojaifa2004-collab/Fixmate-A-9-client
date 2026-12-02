@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import CheckoutCard from "@/components/customer/checkout-card";
+import { authFetch } from "@/lib/auth-fetch";
 
 
 type Booking = {
@@ -55,11 +55,11 @@ export default function CustomerPaymentsPage() {
       setError("");
 
       const [bookingResponse, paymentResponse] = await Promise.all([
-        fetch(`${API_URL}/api/bookings/my`, {
+        authFetch(`${API_URL}/api/bookings/my`, {
           credentials: "include",
           cache: "no-store",
         }),
-        fetch(`${API_URL}/api/payments/my`, {
+        authFetch(`${API_URL}/api/payments/my`, {
           credentials: "include",
           cache: "no-store",
         }),
@@ -159,7 +159,7 @@ export default function CustomerPaymentsPage() {
       setPayingId(bookingId);
       setError("");
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_URL}/api/payments/create-checkout-session`,
         {
           method: "POST",
