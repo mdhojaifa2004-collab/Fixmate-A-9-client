@@ -1,36 +1,211 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🔧 FixMate – Home Service Management Platform
 
-## Getting Started
+FixMate is a home service management platform that connects customers with skilled technicians. Customers can explore services, request repairs, track bookings, and make secure online payments.
 
-First, run the development server:
+Technicians can publish services and manage customer bookings, while administrators manage users, approve services, and monitor platform activities.
+
+## ✨ Features
+
+### 👤 Authentication & Security
+- Customer and Technician registration
+- Secure sign-in and sign-out
+- Better Auth authentication
+- JWT-based API authentication
+- Role-based access control
+- Protected backend routes
+
+### 🏠 Public Website
+- Responsive homepage
+- Featured services
+- Browse all available services
+- Service details page
+- Search and filtering
+- Custom loading experience
+- Custom 404 page
+
+### 🛠️ Technician Features
+- Create and manage services
+- Upload service images
+- Edit and delete services
+- Manage booking requests
+- Accept or reject bookings
+- Update booking status
+- View dashboard statistics
+
+### 👨‍💼 Admin Features
+- Admin dashboard
+- Manage users
+- Update user roles
+- Approve or reject services
+- Manage all bookings
+- View transactions
+- Monitor platform revenue
+
+### 📅 Customer Features
+- Browse approved services
+- Submit repair requests
+- View personal bookings
+- Cancel eligible bookings
+- Track booking status
+- View payment history
+
+### 💳 Payment System
+- Stripe Checkout integration
+- Secure payment verification
+- Payment status management
+- Duplicate payment prevention
+- Stripe webhook integration
+
+### 👤 Profile Management
+- View and update profile
+- Update name and phone
+- Update area and bio
+- Upload profile images using ImgBB
+
+## 🧰 Technology Stack
+
+### Frontend
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+
+### Backend
+- Node.js
+- Express.js
+- TypeScript
+- MongoDB
+- Better Auth
+- JWT
+
+### Third-Party Services
+- Stripe – Online payments
+- ImgBB – Image hosting
+
+## 📁 Project Structure
+
+The project contains separate frontend and backend applications.
+
+```text
+FixMate/
+├── FixMate-Client-site/
+│   ├── src/
+│   │   └── app/
+│   ├── public/
+│   ├── package.json
+│   └── ...
+│
+└── FixMate-Server-site/
+    ├── src/
+    ├── package.json
+    └── ...
+```
+
+*Note: Update this structure if your actual folder organization is different.*
+
+## ⚙️ Installation & Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+```
+
+### 2. Frontend Setup
+
+```bash
+cd FixMate-Client-site
+npm install
+```
+
+Create a `.env.local` file:
+
+```env
+NEXT_PUBLIC_API_URL=YOUR_BACKEND_API_URL
+```
+
+Add any additional environment variables required by your frontend configuration.
+
+Start the frontend:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Backend Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Open another terminal:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd FixMate-Server-site
+npm install
+```
 
-## Learn More
+Create a `.env` file and configure your actual environment variables:
 
-To learn more about Next.js, take a look at the following resources:
+```env
+PORT=5000
+MONGODB_URI=YOUR_MONGODB_CONNECTION_STRING
+DB_NAME=YOUR_DATABASE_NAME
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+AUTH_URL=YOUR_AUTH_URL
+JWT_ISSUER=YOUR_JWT_ISSUER
+JWT_AUDIENCE=YOUR_JWT_AUDIENCE
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+IMGBB_API_KEY=YOUR_IMGBB_API_KEY
 
-## Deploy on Vercel
+STRIPE_SECRET_KEY=YOUR_STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET=YOUR_STRIPE_WEBHOOK_SECRET
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Add any other environment variables required by your backend code.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Start the backend using the script defined in your `package.json`.
+
+## 🔐 Security Notes
+
+- Never commit `.env` or `.env.local` files.
+- Never expose Stripe secret keys.
+- Keep JWT and authentication secrets private.
+- Validate user roles on the backend.
+- Protect private API endpoints.
+- Verify Stripe payments on the server.
+
+## 🔄 Main Service Workflow
+
+1. A Technician creates a service.
+2. The service is submitted for Admin approval.
+3. Admin approves or rejects the service.
+4. Customers can browse approved and available services.
+5. Customers submit repair requests.
+6. The assigned Technician manages the booking.
+7. The Technician completes the service.
+8. Customers can pay through Stripe.
+9. The system updates the payment status after successful verification.
+
+## 🌐 Live Demo
+
+- **Frontend:** YOUR_FRONTEND_LIVE_URL
+- **Backend:** YOUR_BACKEND_LIVE_URL
+- **GitHub Repository:** YOUR_GITHUB_REPOSITORY_URL
+
+## 👨‍💻 Developer
+
+**Name:** Sami Hasan
+
+**Role:** Web Developer
+
+- GitHub: [mdhojaifa2004-collab](https://github.com/mdhojaifa2004-collab)
+- LinkedIn: [Sami Hasan](https://www.linkedin.com/in/sami-hasan-hojaifa-020360367/)
+
+## 📌 Project Information
+
+- **Project:** FixMate
+- **Assignment:** Assignment 9
+- **Category:** 006
+- **Purpose:** Home Service Management Platform
+
+---
+
+Made with ❤️ by Sami Hasan.
