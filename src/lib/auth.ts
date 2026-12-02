@@ -46,7 +46,7 @@ export const auth = betterAuth({
       jwt: {
         issuer: AUTH_URL,
         audience: AUTH_URL,
-        expirationTime: "15m",
+        expirationTime: "20m",
         // Explicit `sub` claim: the trusted Better Auth user id.
         getSubject: ({ user }) => user.id,
         // Only non-sensitive identity claims; role comes from the trusted
@@ -61,24 +61,7 @@ export const auth = betterAuth({
   ],  
 
   socialProviders,
-  plugins: [
-    jwt({
-      jwt: {
-        issuer: AUTH_URL,
-        audience: AUTH_URL,
-        expirationTime: "15m",
-        // Explicit `sub` claim: the trusted Better Auth user id.
-        getSubject: ({ user }) => user.id,
-        // Only non-sensitive identity claims; role comes from the trusted
-        // signup transform above, never from raw signup input.
-        definePayload: ({ user }) => ({
-          email: user.email,
-          name: user.name,
-          role: user.role,
-        }),
-      },
-    }),
-  ],
+  
   user: {
     additionalFields: {
       // Public signup may choose customer or technician only.
