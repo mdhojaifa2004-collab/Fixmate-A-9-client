@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { apiGet, getApiErrorMessage } from "@/lib/api";
 import {
   Search,
@@ -80,7 +81,9 @@ function TransactionBadge({
   };
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}>
+    <span
+      className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+    >
       {status}
     </span>
   );
@@ -91,44 +94,60 @@ export default function AdminTransactionsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [methodFilter, setMethodFilter] = useState("All");
+
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Load payment transactions from the backend.
   useEffect(() => {
     let cancelled = false;
 
     const loadTransactions = async () => {
       try {
-        const data = await apiGet<{ success: boolean; items?: ApiPayment[] }>(
-          "/api/admin/payments"
-        );
+        const data = await apiGet<{
+          success: boolean;
+          items?: ApiPayment[];
+        }>("/api/admin/payments");
 
         if (cancelled) return;
 
-        setTransactions((data.items || []).map(toTransaction));
+        if (!data.success || !Array.isArray(data.items)) {
+          throw new Error("Invalid payment transactions API response.");
+        }
+
+        setTransactions(data.items.map(toTransaction));
+        setError("");
       } catch (err) {
         if (cancelled) return;
 
-        setError(
-          getApiErrorMessage(err, "Could not load payment transactions.")
+        const message = getApiErrorMessage(
+          err,
+          "Could not load payment transactions."
         );
+
+        setError(message);
+        toast.error(message);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    loadTransactions();
+    void loadTransactions();
 
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // Search and filter transactions.
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
-      const searchText = search.toLowerCase();
+      const searchText = search.trim().toLowerCase();
 
       const matchesSearch =
         transaction.id.toLowerCase().includes(searchText) ||
@@ -190,49 +209,65 @@ export default function AdminTransactionsPage() {
     },
   ];
 
+  // Export filtered transactions as CSV.
   const exportCSV = () => {
-    const headers = [
-      "Transaction ID",
-      "Customer",
-      "Email",
-      "Service",
-      "Technician",
-      "Amount",
-      "Payment Method",
-      "Date",
-      "Status",
-    ];
+    if (filteredTransactions.length === 0) {
+      toast.info("There are no transactions to export.");
+      return;
+    }
 
-    const rows = filteredTransactions.map((item) => [
-      item.id,
-      item.customer,
-      item.email,
-      item.service,
-      item.technician,
-      item.amount,
-      item.method,
-      item.date,
-      item.status,
-    ]);
+    try {
+      const headers = [
+        "Transaction ID",
+        "Customer",
+        "Email",
+        "Service",
+        "Technician",
+        "Amount",
+        "Payment Method",
+        "Date",
+        "Status",
+      ];
 
-    const csvContent = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
+      const rows = filteredTransactions.map((item) => [
+        item.id,
+        item.customer,
+        item.email,
+        item.service,
+        item.technician,
+        item.amount,
+        item.method,
+        item.date,
+        item.status,
+      ]);
 
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
+      const csvContent = [headers, ...rows]
+        .map((row) =>
+          row
+            .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+            .join(",")
+        )
+        .join("\n");
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+      const blob = new Blob(["\uFEFF" + csvContent], {
+        type: "text/csv;charset=utf-8;",
+      });
 
-    link.href = url;
-    link.download = "fixmate-transactions.csv";
-    link.click();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
 
-    URL.revokeObjectURL(url);
+      link.href = url;
+      link.download = "fixmate-transactions.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(url);
+
+      toast.success("Transactions exported successfully!");
+    } catch {
+      toast.error("Could not export transactions. Please try again.");
+    }
   };
 
   return (
@@ -247,14 +282,17 @@ export default function AdminTransactionsPage() {
         </div>
 
         <button
+          type="button"
           onClick={exportCSV}
-          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+          disabled={loading || !!error}
+          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ArrowDownToLine size={17} />
           Export CSV
         </button>
       </div>
 
+      {/* Load Error */}
       {error && (
         <div
           role="alert"
@@ -274,7 +312,9 @@ export default function AdminTransactionsPage() {
               key={stat.title}
               className="rounded-2xl border border-[#253044] bg-[#151e30] p-5"
             >
-              <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}>
+              <div
+                className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}
+              >
                 <Icon size={22} />
               </div>
 
@@ -302,6 +342,7 @@ export default function AdminTransactionsPage() {
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
               />
+
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -360,57 +401,59 @@ export default function AdminTransactionsPage() {
                 </tr>
               )}
 
-              {!loading && filteredTransactions.map((transaction) => (
-                <tr
-                  key={transaction.id}
-                  className="transition hover:bg-[#1c2940]/50"
-                >
-                  <td className="px-6 py-4 text-sm font-semibold text-indigo-400">
-                    {transaction.id}
-                  </td>
+              {!loading &&
+                filteredTransactions.map((transaction) => (
+                  <tr
+                    key={transaction.id}
+                    className="transition hover:bg-[#1c2940]/50"
+                  >
+                    <td className="px-6 py-4 text-sm font-semibold text-indigo-400">
+                      {transaction.id}
+                    </td>
 
-                  <td className="px-6 py-4">
-                    <p className="text-sm font-semibold">
-                      {transaction.customer}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {transaction.email}
-                    </p>
-                  </td>
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-semibold">
+                        {transaction.customer}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {transaction.email}
+                      </p>
+                    </td>
 
-                  <td className="px-6 py-4 text-sm text-slate-300">
-                    {transaction.service}
-                  </td>
+                    <td className="px-6 py-4 text-sm text-slate-300">
+                      {transaction.service}
+                    </td>
 
-                  <td className="px-6 py-4 text-sm font-semibold">
-                    ${transaction.amount.toLocaleString("en-IN")}
-                  </td>
+                    <td className="px-6 py-4 text-sm font-semibold">
+                      ${transaction.amount.toLocaleString("en-IN")}
+                    </td>
 
-                  <td className="px-6 py-4 text-sm text-slate-400">
-                    {transaction.method}
-                  </td>
+                    <td className="px-6 py-4 text-sm text-slate-400">
+                      {transaction.method}
+                    </td>
 
-                  <td className="px-6 py-4 text-sm text-slate-400">
-                    {transaction.date}
-                  </td>
+                    <td className="px-6 py-4 text-sm text-slate-400">
+                      {transaction.date}
+                    </td>
 
-                  <td className="px-6 py-4">
-                    <TransactionBadge status={transaction.status} />
-                  </td>
+                    <td className="px-6 py-4">
+                      <TransactionBadge status={transaction.status} />
+                    </td>
 
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      onClick={() => setSelectedTransaction(transaction)}
-                      className="rounded-lg border border-[#293449] p-2 text-slate-400 transition hover:bg-[#293449] hover:text-white"
-                      aria-label={`View ${transaction.id}`}
-                    >
-                      <Eye size={17} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTransaction(transaction)}
+                        className="rounded-lg border border-[#293449] p-2 text-slate-400 transition hover:bg-[#293449] hover:text-white"
+                        aria-label={`View ${transaction.id}`}
+                      >
+                        <Eye size={17} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
 
-              {!loading && filteredTransactions.length === 0 && (
+              {!loading && !error && filteredTransactions.length === 0 && (
                 <tr>
                   <td
                     colSpan={8}
@@ -438,6 +481,7 @@ export default function AdminTransactionsPage() {
               </div>
 
               <button
+                type="button"
                 onClick={() => setSelectedTransaction(null)}
                 className="rounded-lg p-2 text-slate-400 hover:bg-[#293449] hover:text-white"
                 aria-label="Close details"
@@ -451,7 +495,10 @@ export default function AdminTransactionsPage() {
                 <Receipt size={23} />
               </div>
 
-              <p className="mt-4 text-sm text-slate-400">Transaction Amount</p>
+              <p className="mt-4 text-sm text-slate-400">
+                Transaction Amount
+              </p>
+
               <h3 className="mt-1 text-3xl font-bold">
                 ${selectedTransaction.amount.toLocaleString("en-IN")}
               </h3>
@@ -506,6 +553,7 @@ export default function AdminTransactionsPage() {
             </div>
 
             <button
+              type="button"
               onClick={() => setSelectedTransaction(null)}
               className="mt-6 w-full rounded-xl border border-[#293449] py-3 text-sm font-semibold text-slate-300 transition hover:bg-[#101827]"
             >

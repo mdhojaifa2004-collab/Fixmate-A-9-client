@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -13,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { toast } from "sonner";
 import { apiGet, apiPatch, getApiErrorMessage } from "@/lib/api";
 
 type ApiRole = "customer" | "technician" | "admin";
@@ -116,7 +118,6 @@ export default function AdminUsersPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
@@ -128,6 +129,7 @@ export default function AdminUsersPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  // Load users from the backend.
   useEffect(() => {
     let cancelled = false;
 
@@ -139,19 +141,29 @@ export default function AdminUsersPage() {
 
         if (cancelled) return;
 
-        setUsers(result.users ?? []);
+        if (!result.success || !Array.isArray(result.users)) {
+          throw new Error("Invalid users API response.");
+        }
+
+        setUsers(result.users);
         setPagination(result.pagination ?? null);
         setLoadError(null);
       } catch (error) {
         if (cancelled) return;
 
+        const message = getApiErrorMessage(
+          error,
+          "Could not load users. Please try again."
+        );
+
         setUsers([]);
         setPagination(null);
-        setLoadError(
-          getApiErrorMessage(error, "Could not load users. Please try again.")
-        );
+        setLoadError(message);
+        toast.error(message);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
@@ -162,6 +174,7 @@ export default function AdminUsersPage() {
     };
   }, [page, reloadKey]);
 
+  // Search and filter users on the current page.
   const filteredUsers = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -186,7 +199,9 @@ export default function AdminUsersPage() {
   const totalUsers = pagination?.total ?? users.length;
   const verifiedUsers = users.filter((user) => user.emailVerified).length;
   const unverifiedUsers = users.length - verifiedUsers;
-  const technicians = users.filter((user) => user.role === "technician").length;
+  const technicians = users.filter(
+    (user) => user.role === "technician"
+  ).length;
 
   const stats = [
     {
@@ -241,6 +256,7 @@ export default function AdminUsersPage() {
     setSaveError(null);
   };
 
+  // Update the selected user's role.
   const saveRole = async () => {
     if (!selectedUser || isSaving) return;
 
@@ -266,16 +282,23 @@ export default function AdminUsersPage() {
           user.id === updatedUser.id ? updatedUser : user
         )
       );
-      setSuccessMessage(
+
+      // Show success only after the backend confirms the role update.
+      toast.success(
         `${updatedUser.name || updatedUser.email} is now ${roleLabel(
           updatedUser.role
         )}.`
       );
+
       setSelectedUser(null);
     } catch (error) {
-      setSaveError(
-        getApiErrorMessage(error, "Could not update the user role.")
+      const message = getApiErrorMessage(
+        error,
+        "Could not update the user role."
       );
+
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
@@ -285,6 +308,7 @@ export default function AdminUsersPage() {
     pagination && users.length > 0
       ? (pagination.page - 1) * pagination.limit + 1
       : 0;
+
   const end =
     pagination && users.length > 0 ? start + users.length - 1 : 0;
 
@@ -298,28 +322,14 @@ export default function AdminUsersPage() {
         </p>
       </div>
 
-      {successMessage && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-300"
-        >
-          <span>{successMessage}</span>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage(null)}
-            className="text-xs font-semibold text-green-200 underline-offset-2 hover:underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
+      {/* Load Error */}
       {loadError && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
         >
           <span>{loadError}</span>
+
           <button
             type="button"
             onClick={retryLoad}
@@ -340,7 +350,9 @@ export default function AdminUsersPage() {
               key={stat.title}
               className="rounded-2xl border border-[#253044] bg-[#151e30] p-5"
             >
-              <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}>
+              <div
+                className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}
+              >
                 <Icon size={22} />
               </div>
 
@@ -376,6 +388,7 @@ export default function AdminUsersPage() {
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
               />
+
               <input
                 type="text"
                 value={search}
@@ -445,7 +458,9 @@ export default function AdminUsersPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600/20 font-bold text-indigo-400">
-                          {(user.name || user.email).charAt(0).toUpperCase()}
+                          {(user.name || user.email)
+                            .charAt(0)
+                            .toUpperCase()}
                         </div>
 
                         <div>
@@ -561,9 +576,11 @@ export default function AdminUsersPage() {
               <p className="text-sm font-semibold">
                 {selectedUser.name || "Unnamed user"}
               </p>
+
               <p className="mt-1 text-xs text-slate-400">
                 {selectedUser.email}
               </p>
+
               <div className="mt-3 flex items-center justify-between">
                 <RoleBadge role={selectedUser.role} />
                 <VerificationBadge verified={selectedUser.emailVerified} />
@@ -577,6 +594,7 @@ export default function AdminUsersPage() {
               >
                 Role
               </label>
+
               <select
                 id="user-role"
                 value={selectedRole}
