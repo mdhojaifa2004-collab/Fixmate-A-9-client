@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Car, Home, MapPin, Sparkles } from "lucide-react";
 import { authFetch } from "@/lib/auth-fetch";
+import { toast } from "sonner";
 
 // Gari koto somoy e destination e pouchabe (millisecond)
 const DRIVE_DURATION = 1500;
@@ -51,16 +52,22 @@ export default function PaymentSuccessPage() {
           throw new Error(data.message || "Payment verification failed.");
         }
 
-        if (!cancelled) setVerification("verified");
+        if (!cancelled) {
+          setVerification("verified");
+          toast.success("Payment verified successfully!");
+        }
       } catch (error) {
         if (cancelled) return;
 
-        setVerification("error");
-        setVerificationError(
+        const message =
           error instanceof Error
             ? error.message
-            : "Payment verification failed."
-        );
+            : "Payment verification failed.";
+
+        setVerification("error");
+        setVerificationError(message);
+
+        toast.error(message);
       }
     };
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import {
   XCircle,
   Car,
@@ -26,6 +27,10 @@ export default function PaymentCancelPage() {
 
   // Prothom ordhek e samne jay (0 → 0.5), porer ordhek e fire ashe (0.5 → 0)
   const position = goingBack ? 1 - progress : progress;
+
+  useEffect(() => {
+  toast.info("Payment was cancelled. You can try again anytime.");
+}, []);
 
   useEffect(() => {
     let frameId = 0;
