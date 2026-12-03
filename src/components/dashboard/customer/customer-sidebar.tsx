@@ -204,7 +204,7 @@ export default function CustomerSidebar({
             </p>
 
             <Link
-              href="/contact"
+              href="mailto:support@fixmate.example"
               onClick={onClose}
               className="mt-4 flex w-full items-center justify-center rounded-lg border border-[#6366F1]/40 px-3 py-2 text-xs font-semibold text-[#A5B4FC] transition hover:bg-[#6366F1]/10"
             >

@@ -120,3 +120,20 @@ export async function apiPatch<T>(
 
   return (await response.json()) as T;
 }
+
+// DELETE request
+export async function apiDelete<T>(path: string): Promise<T> {
+  const response = await authFetch(`${API_BASE_URL}${path}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw await toApiError(path, response);
+  }
+
+  return (await response.json()) as T;
+}

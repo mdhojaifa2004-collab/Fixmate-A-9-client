@@ -169,7 +169,7 @@ export default function TechnicianDashboardLayout({
               Contact our support team if you need assistance.
             </p>
             <Link
-              href="/contact"
+              href="mailto:support@fixmate.example"
               className="text-xs font-semibold text-[#A5B4FC] hover:text-white"
             >
               Contact Support →

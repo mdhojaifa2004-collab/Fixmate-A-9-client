@@ -167,7 +167,7 @@ const handleLogout = async () => {
             </p>
 
             <Link
-              href="/contact"
+              href="mailto:support@fixmate.example"
               className="mt-3 block text-sm font-semibold text-indigo-400 hover:text-indigo-300"
             >
               Contact Support →

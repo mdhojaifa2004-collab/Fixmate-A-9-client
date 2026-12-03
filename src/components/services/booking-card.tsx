@@ -8,7 +8,7 @@ import { apiPost, getApiErrorMessage } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { formatUsd } from "@/lib/utils";
 
-const TIMES = ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM"];
+const TIMES = ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM", "7:00 PM", "9:30 PM", "11:59 PM", "1:30 AM", "4:00 AM", "6:30 AM",];
 
 type BookingCardProps = {
   price: number;
@@ -277,7 +277,7 @@ export function BookingCard({
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="Phone number (e.g. 01712345678)"
+          placeholder="Phone number (+880 14xxxxxxx)"
           autoComplete="tel"
           className="h-11 w-full rounded-lg border border-[#293449] bg-[#090F1D] px-3 text-sm text-[#F8FAFC] outline-none transition placeholder:text-[#64748B] focus:border-[#6366F1]"
         />

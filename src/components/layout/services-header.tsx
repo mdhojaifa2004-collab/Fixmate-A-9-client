@@ -52,7 +52,7 @@ export function ServicesHeader() {
         </Link>
 
         <nav className="hidden flex-1 gap-6 text-sm text-[#94A3B8] md:flex">
-          <Link href="/ServiceArea" className="text-[#F8FAFC]">
+          <Link href="/services" className="text-[#F8FAFC]">
             Services
           </Link>
           <Link href="/#how-it-works" className="hover:text-[#F8FAFC]">
@@ -61,7 +61,7 @@ export function ServicesHeader() {
           <Link href="/#technicians" className="hover:text-[#F8FAFC]">
             Technicians
           </Link>
-          <Link href="/about" className="hover:text-[#F8FAFC]">
+          <Link href="/#why-fixmate" className="hover:text-[#F8FAFC]">
             About
           </Link>
         </nav>

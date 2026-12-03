@@ -25,31 +25,42 @@ export default function PaymentSuccessPage() {
 
   // Verify the Stripe session and save the payment only after Stripe confirms it.
   useEffect(() => {
-    const sessionId = new URLSearchParams(window.location.search).get(
-      "session_id"
-    );
-
-    if (!sessionId) return;
-
     let cancelled = false;
 
     const verifyPayment = async () => {
+      const sessionId = new URLSearchParams(
+        window.location.search
+      ).get("session_id");
+
+      if (!sessionId) {
+        setVerification("error");
+        setVerificationError(
+          "No Stripe checkout session was provided. If you were charged, contact support."
+        );
+        return;
+      }
+
       setVerification("verifying");
 
       try {
-        const response = await authFetch(`${API_URL}/api/payments/verify`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ sessionId }),
-        });
+        const response = await authFetch(
+          `${API_URL}/api/payments/verify`,
+          {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ sessionId }),
+          }
+        );
 
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Payment verification failed.");
+          throw new Error(
+            data.message || "Payment verification failed."
+          );
         }
 
         if (!cancelled) {
@@ -115,17 +126,26 @@ export default function PaymentSuccessPage() {
 
           <div className="mt-7 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-emerald-400">
             <Sparkles size={16} />
-            Payment Confirmed
+            {verification === "verified"
+              ? "Payment Confirmed"
+              : "Payment Verification"}
             <Sparkles size={16} />
           </div>
 
           <h1 className="mt-4 text-3xl font-extrabold text-white sm:text-4xl">
-            Payment Successful!
+            {verification === "verified"
+              ? "Payment Successful!"
+              : verification === "error"
+                ? "Payment Not Confirmed"
+                : "Confirming Your Payment..."}
           </h1>
 
           <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-400">
-            Congratulations! Your payment has been completed successfully.
-            Thank you for choosing FixMate.
+            {verification === "verified"
+              ? "Congratulations! Your payment has been completed successfully. Thank you for choosing FixMate."
+              : verification === "error"
+                ? "We could not confirm this payment. No success has been recorded for this booking."
+                : "Please wait while we confirm your payment with Stripe."}
           </p>
 
           {verification === "verifying" && (

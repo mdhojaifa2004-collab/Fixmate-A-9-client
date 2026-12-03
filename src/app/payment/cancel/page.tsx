@@ -16,8 +16,8 @@ import {
 // Gari jete ar fire ashte total koto somoy nibe (millisecond)
 const DRIVE_DURATION = 1600;
 
-// "Try Again" button kon page e jabe, apnar route onujayi bodlan
-const RETRY_LINK = "/";
+// Payment retry korar jonno My Bookings page
+const RETRY_LINK = "/dashboard/customer-dashboard/bookings";
 
 export default function PaymentCancelPage() {
   // 0 = shuru, 1 = shesh
@@ -29,8 +29,8 @@ export default function PaymentCancelPage() {
   const position = goingBack ? 1 - progress : progress;
 
   useEffect(() => {
-  toast.info("Payment was cancelled. You can try again anytime.");
-}, []);
+    toast.info("Payment was cancelled. You can try again anytime.");
+  }, []);
 
   useEffect(() => {
     let frameId = 0;

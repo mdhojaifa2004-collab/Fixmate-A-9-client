@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { toast } from "sonner";
 import {
   Plus,
@@ -160,19 +160,53 @@ export default function MyServicesPage() {
 
     const price = Number(formData.price);
 
-    if (!Number.isFinite(price) || price <= 0) {
-      toast.error("Please enter a valid USD price.");
+    if (!formData.name.trim()) {
+      toast.error("Please enter a service name.");
       return;
     }
 
-    if (editingId !== null) {
-      toast.error("Edit service API is not connected yet.");
+    if (!formData.category.trim()) {
+      toast.error("Please select a category.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price <= 0) {
+      toast.error("Please enter a valid USD price.");
       return;
     }
 
     setSubmitting(true);
 
     try {
+      if (editingId !== null) {
+        const result = await apiPatch<CreateServiceResponse>(
+          `/api/technician/services/${encodeURIComponent(editingId)}`,
+          {
+            title: formData.name.trim(),
+            category: formData.category,
+            ...(formData.description.trim()
+              ? { description: formData.description.trim() }
+              : {}),
+            price,
+          }
+        );
+
+        if (!result.success) {
+          throw new Error(result.message || "Service update failed.");
+        }
+
+        await loadServices();
+
+        toast.success(
+          "Service updated. It is now waiting for admin approval."
+        );
+
+        setModalOpen(false);
+        setFormData(emptyForm);
+        setEditingId(null);
+        return;
+      }
+
       const result = await apiPost<CreateServiceResponse>(
         "/api/services",
         {
@@ -205,9 +239,32 @@ export default function MyServicesPage() {
     }
   };
 
-  const handleDelete = (id: string) => {
-    // Delete API is not connected yet.
-    toast.error("Delete service API is not connected yet.");
+  const handleDelete = async (id: string) => {
+    if (
+      !window.confirm(
+        "Delete this service? This cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await apiDelete(
+        `/api/technician/services/${encodeURIComponent(id)}`
+      );
+
+      setServices((previous) =>
+        previous.filter((service) => service.id !== id)
+      );
+
+      toast.success("Service deleted successfully.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not delete this service."
+      );
+    }
   };
 
   const filteredServices = services.filter((service) => {

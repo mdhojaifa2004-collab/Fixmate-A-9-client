@@ -98,6 +98,9 @@ export default function ActiveJobsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionId, setActionId] = useState<string | null>(null);
+  const [finalAmounts, setFinalAmounts] = useState<Record<string, string>>(
+    {}
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -150,13 +153,31 @@ export default function ActiveJobsPage() {
 
     if (!nextStatus) return;
 
+    // Completing a job requires the final price the customer will pay.
+    let finalAmount: number | undefined;
+
+    if (nextStatus === "completed") {
+      const rawAmount =
+        finalAmounts[id]?.trim() || String(job.price);
+      finalAmount = Number(rawAmount);
+
+      if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+        const message = "Please enter a valid final amount.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+    }
+
     try {
       setActionId(id);
       setError("");
 
       await apiPatch(
         `/api/bookings/${encodeURIComponent(job.remoteId)}/status`,
-        { status: nextStatus }
+        nextStatus === "completed"
+          ? { status: nextStatus, finalAmount }
+          : { status: nextStatus }
       );
 
       toast.success(
@@ -379,18 +400,47 @@ export default function ActiveJobsPage() {
 
                 {/* Update Status */}
                 {job.status !== "Completed" ? (
-                  <button
-                    onClick={() => updateJobStatus(job.id)}
-                    disabled={actionId !== null}
-                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6366F1] py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <CheckCircle2 size={17} />
-                    {actionId === job.id
-                      ? "Updating..."
-                      : job.status === "On the way"
-                        ? "Start Repair"
-                        : "Mark as Completed"}
-                  </button>
+                  <>
+                    {job.status === "In repair" ? (
+                      <div className="mt-5">
+                        <label
+                          htmlFor={`final-amount-${job.id}`}
+                          className="mb-2 block text-xs font-medium text-[#94A3B8]"
+                        >
+                          Final amount (USD)
+                        </label>
+                        <input
+                          id={`final-amount-${job.id}`}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={finalAmounts[job.id] ?? ""}
+                          onChange={(event) =>
+                            setFinalAmounts((previous) => ({
+                              ...previous,
+                              [job.id]: event.target.value,
+                            }))
+                          }
+                          placeholder={String(job.price)}
+                          className="w-full rounded-xl border border-[#293449] bg-[#090F1D] px-4 py-2.5 text-sm text-[#F8FAFC] outline-none transition focus:border-[#6366F1]"
+                        />
+                      </div>
+                    ) : null}
+
+                    <button
+                      onClick={() => updateJobStatus(job.id)}
+                      disabled={actionId !== null}
+                      className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6366F1] py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CheckCircle2 size={17} />
+                      {actionId === job.id
+                        ? "Updating..."
+                        : job.status === "On the way"
+                          ? "Start Repair"
+                          : "Mark as Completed"}
+                    </button>
+                  </>
                 ) : (
                   <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-green-500/20 bg-green-500/10 py-3 text-sm font-medium text-green-400">
                     <CheckCircle2 size={17} />
